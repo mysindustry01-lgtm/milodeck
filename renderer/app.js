@@ -1823,14 +1823,10 @@ async function sendPackToLeader(force) {
     const base = state.leader.waWait.baseline || {};
     const answeredSlots = TEAM_SLOTS.filter((slot) =>
       packHash((state.leader.reports[slot] || '').replace(/\s+/g, ' ')) !== base[slot]);
-    const waitedMs = Date.now() - (state.leader.waWait.since || Date.now());
-    if (answeredSlots.length < TEAM_SLOTS.length && waitedMs < 8 * 60 * 1000) {
-      renderRoomStatus(`Menunggu jawaban tim: ${answeredSlots.length}/5 terkumpul. Hasil dikirim setelah semua menjawab, atau otomatis setelah 8 menit.`);
-      return false;
-    }
     if (answeredSlots.length < TEAM_SLOTS.length) {
       const missing = TEAM_SLOTS.filter((slot) => !answeredSlots.includes(slot)).map((slot) => slotName(slot)).join(', ');
-      sendWa(`[MiloDeck] Sudah 8 menit, ${missing} belum menjawab. Hasil sebagian (${answeredSlots.length}/5) kukirim ke Leader sekarang, QC-nya menyusul di sini.`);
+      renderRoomStatus(`Menunggu jawaban tim: ${answeredSlots.length}/5 terkumpul. Belum menjawab: ${missing}. Hasil dikirim sekali setelah semua terkumpul.`);
+      return false;
     }
     state.leader.waWait = null;
     state.leader.sentAt = 0; // lewati jeda anti-spam: ini hasil yang ditunggu
