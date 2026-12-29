@@ -1955,13 +1955,31 @@ function buildWaSendScript(title, message) {
     };
     const headerTitles = [...document.querySelectorAll('header span[title], header div[title]')]
       .map((e) => e.getAttribute('title'));
+    const realClick = (el) => {
+      if (!el) return;
+      try { el.scrollIntoView({ block: 'center' }); } catch { /* abaikan */ }
+      const r = el.getBoundingClientRect();
+      const opts = { bubbles: true, cancelable: true, view: window,
+        clientX: r.left + Math.min(40, r.width / 2), clientY: r.top + r.height / 2 };
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+        const Ev = type.startsWith('pointer') && window.PointerEvent ? PointerEvent : MouseEvent;
+        el.dispatchEvent(new Ev(type, opts));
+      }
+    };
     if (!headerTitles.includes(title)) {
       const titled = [...document.querySelectorAll('span[title]')]
         .filter((e) => e.getAttribute('title') === title);
       const target = titled.find(visible) || titled[0];
       if (!target) return { ok: false, error: 'Chat/grup "' + title + '" tidak ketemu di daftar WA. Pastikan namanya persis dan chatnya ada di daftar.' };
-      (target.closest('[role="row"]') || target.closest('[role="listitem"]') || target).click();
-      await sleep(1500);
+      const row = target.closest('[data-testid="cell-frame-container"]')
+        || target.closest('[role="row"]') || target.closest('[role="listitem"]') || target;
+      // Klik berurutan ke beberapa lapisan elemen sampai percakapan terbuka.
+      for (const el of [row, target, row.parentElement]) {
+        realClick(el);
+        await sleep(1200);
+        if (document.querySelector('footer [contenteditable]')) break;
+      }
+      await sleep(800);
     }
     let box = null;
     for (let i = 0; i < 16 && !box; i += 1) {
