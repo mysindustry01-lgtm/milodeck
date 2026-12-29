@@ -2146,9 +2146,14 @@ async function sendWaNow(text) {
 function formatForWa(text) {
   return String(text || '')
     .replace(/\r/g, '')
+    .replace(/\[\/?BROADCAST\]/g, '')
+    .replace(/Pesan asisten:\s*/g, '')
     .replace(/([^\n])(TIM-(?:IDE|CERITA|VISUAL|ANIMASI|CAPTION):)/g, '$1\n$2')
-    .replace(/([^\n])(Ringkasan:|Langkah berikut[^:\n]*:|Hasil:|Kendala:|Usulan langkah berikut:|File\/link:)/g, '$1\n$2')
-    .replace(/\n(TIM-(?:IDE|CERITA|VISUAL|ANIMASI|CAPTION):|Ringkasan:|Langkah berikut[^:\n]*:)/g, '\n\n$1')
+    .replace(/([^\n])(Ringkasan:|Langkah berikut[^:\n]*:|Hasil:|Kendala:|Usulan langkah berikut:|File\/link:|Keputusan terkunci[^:\n]*:|Pembagian tugas[^:\n]*:)/g, '$1\n$2')
+    .replace(/([^\n\s])-\s+/g, '$1\n- ')
+    .replace(/([a-z0-9"”])\.([A-Z])/g, '$1.\n$2')
+    .replace(/\n(TIM-(?:IDE|CERITA|VISUAL|ANIMASI|CAPTION):|Ringkasan:|Langkah berikut[^:\n]*:|Keputusan terkunci|Pembagian tugas)/g, '\n\n$1')
+    .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
