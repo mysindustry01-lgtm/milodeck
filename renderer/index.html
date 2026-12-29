@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://muse.ai https://*.muse.ai https://*.meta.com; connect-src 'none'; frame-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MiloDeck — Meja Kerja Tim Muse</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <div>
+          <div class="brand-name">MiloDeck</div>
+          <div class="brand-sub" data-i18n="brandSub">by Milo</div>
+        </div>
+      </div>
+      <nav id="mainNav">
+        <button data-page="accounts" class="nav-btn active" data-i18n="navAccounts">Akun</button>
+        <button data-page="leader" class="nav-btn">Papan Leader</button>
+        <button data-page="room" class="nav-btn">Ruang Satu</button>
+        <button data-page="wa" class="nav-btn">Bot WA</button>
+        <button data-page="broadcast" class="nav-btn" data-i18n="navBroadcast">Broadcast</button>
+        <button data-page="talk" class="nav-btn">Ruang Tim</button>
+        <button data-page="content" class="nav-btn" data-i18n="navContent">Stok Konten</button>
+        <button data-page="skills" class="nav-btn" data-i18n="navSkills">Skill</button>
+        <button data-page="monitor" class="nav-btn">Monitor</button>
+        <button data-page="sessions" class="nav-btn" data-i18n="navSessions">Sesi</button>
+        <button data-page="settings" class="nav-btn" data-i18n="navSettings">Pengaturan</button>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="warmSummary" class="muted small"></div>
+        <div class="muted small" data-i18n="sidebarNote">10 slot · sesi terpisah</div>
+      </div>
+    </aside>
+
+    <main id="main">
+      <!-- Halaman Akun -->
+      <section id="page-accounts" class="page active">
+        <header class="page-head">
+          <div>
+            <h1 data-i18n="accountsTitle">Akun</h1>
+            <p class="muted" data-i18n="accountsDesc">Setiap slot membuka muse.ai dengan cookie dan loginnya sendiri. Klik slot untuk membuka.</p>
+          </div>
+        </header>
+        <div id="accountGrid" class="account-grid"></div>
+      </section>
+
+      <!-- Tampilan slot (webview) -->
+      <section id="page-slot" class="page">
+        <div class="slot-toolbar" id="slotToolbar">
+          <button id="slotBack" class="btn ghost" data-i18n="back">← Akun</button>
+          <strong id="slotTitle"></strong>
+          <span id="slotStatus" class="badge"></span>
+          <span class="spacer"></span>
+          <button id="navBack" class="btn small" title="Back">←</button>
+          <button id="navForward" class="btn small" title="Forward">→</button>
+          <button id="navReload" class="btn small" data-i18n="reload">Muat ulang</button>
+          <button id="navHome" class="btn small">Home</button>
+          <span class="zoom-group" role="group" aria-label="Zoom halaman slot">
+            <button id="zoomOut" class="btn small" title="Perkecil halaman">−</button>
+            <button id="zoomReset" class="btn small" title="Reset zoom 100%">100%</button>
+            <button id="zoomIn" class="btn small" title="Perbesar halaman">+</button>
+            <button id="fitScreen" class="btn small" data-i18n="fitScreen" title="Pas-kan halaman ke layar dan gulir ke atas">Pas layar</button>
+          </span>
+          <button id="slotCheckToken" class="btn small" data-i18n="checkToken">Cek token</button>
+          <button id="slotExternal" class="btn small" data-i18n="openBrowser">Browser sistem</button>
+          <button id="slotCloseRam" class="btn small danger" data-i18n="closeRam">Tutup tab RAM</button>
+          <button id="roomToggle" class="btn small primary">Ruang Satu</button>
+          <span class="room-controls">
+            <select id="roomLayout" title="Tata letak ruangan">
+              <option value="3x2">Grid 3 x 2</option>
+              <option value="2x3">Grid 2 x 3</option>
+            </select>
+            <button id="roomCollect" class="btn small">Kumpulkan laporan</button>
+            <label class="inline small"><input type="checkbox" id="roomAutoWatch"> Pantau otomatis</label>
+            <label class="inline small"><input type="checkbox" id="roomAutoSend"> Kirim ke Leader otomatis</label>
+            <span id="roomStatus" class="muted small"></span>
+          </span>
+        </div>
+        <div id="webviewHost"><div id="roomLabels"></div></div>
+      </section>
+
+
+      <!-- Papan Leader (khas MiloDeck) -->
+      <section id="page-leader" class="page">
+        <header class="page-head"><div>
+          <h1>Papan Leader</h1>
+          <p class="muted">Pusat komando Milo (Akun 1) untuk tim Akun 2–6: template brief siap Broadcast, pengumpul laporan, dan QC lolos/revisi. Semua tersimpan lokal di komputer ini.</p>
+        </div></header>
+
+        <div class="card">
+          <h2>Mode Proyek</h2>
+          <div class="row wrap">
+            <label class="field inline"><span>Proyek aktif</span>
+              <select id="leaderProject">
+                <option value="arena">Arena Para Dewa (fokus)</option>
+                <option value="piko">Piko (jeda sementara)</option>
+              </select>
+            </label>
+            <label class="field inline grow"><span>Episode / topik</span>
+              <input id="leaderEpisode" type="text" placeholder="EP001 Zeus vs Poseidon">
+            </label>
+          </div>
+          <p id="leaderProjectNote" class="muted small"></p>
+        </div>
+
+        <div class="card">
+          <h2>Template Broadcast Tim</h2>
+          <p class="muted">Pilih template, lalu isi ke halaman Broadcast (slot tim 2–6 otomatis terpilih) atau salin untuk ditempel manual.</p>
+          <div class="row wrap">
+            <select id="leaderTemplate" class="grow">
+              <option value="brief">Brief putaran — tugas tiap tim</option>
+              <option value="laporan">Minta laporan format baku</option>
+              <option value="revisi">Revisi dari Leader</option>
+              <option value="status">Cek status singkat</option>
+            </select>
+            <button id="leaderToBroadcast" class="btn primary">Isi ke Broadcast</button>
+            <button id="leaderCopyTemplate" class="btn">Salin template</button>
+          </div>
+          <textarea id="leaderTemplatePreview" rows="12" readonly></textarea>
+        </div>
+
+        <div class="card">
+          <h2>Pengumpul Laporan Tim</h2>
+          <p class="muted">Tempel laporan tiap tim apa adanya, lalu gabung jadi satu paket rapi untuk dibawa ke Milo Leader (Akun 1).</p>
+          <div id="leaderReports" class="leader-grid"></div>
+          <div class="row wrap">
+            <button id="leaderCopyPack" class="btn primary">Gabung &amp; salin paket laporan</button>
+            <button id="leaderDownloadPack" class="btn">Unduh paket (.md)</button>
+            <button id="leaderClearReports" class="btn danger">Kosongkan laporan</button>
+            <span id="leaderPackStatus" class="muted"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Papan QC Leader</h2>
+          <p class="muted">Putusan Milo per tim: lolos atau revisi, plus catatan singkatnya.</p>
+          <div id="leaderQc"></div>
+          <p id="leaderQcSummary" class="muted"></p>
+        </div>
+
+        <div class="card">
+          <h2>Laporan dari Milo Leader</h2>
+          <p class="muted">Laporan tim dibaca otomatis dari slot 2-6, dikirim ke Slot 1, dan balasan QC Leader tampil di sini. Kamu tinggal membaca laporan final ini, tanpa copy-paste.</p>
+          <pre id="leaderQcText" class="leader-qc"></pre>
+          <div class="row wrap">
+            <button id="leaderCollectNow" class="btn">Kumpulkan laporan sekarang</button>
+            <button id="leaderSendNow" class="btn primary">Kirim paket ke Leader sekarang</button>
+            <button id="leaderCopyQc" class="btn">Salin laporan Leader</button>
+          </div>
+          <p class="muted small">Syaratnya: chat brief tiap tim terbuka di slotnya dan MiloDeck tetap terbuka. Pembacaan laporan bersifat best-effort dari teks halaman; bila ada yang tidak terbaca, Pengumpul Laporan manual di atas tetap bisa dipakai.</p>
+        </div>
+      </section>
+
+
+      <!-- Bot WA -->
+      <section id="page-wa" class="page">
+        <header class="page-head"><div>
+          <h1>Bot WA</h1>
+          <p class="muted">Jembatan diskusi tim ke WhatsApp. Laporan Milo Leader terkirim otomatis ke chat/grup tujuan, dan perintahmu di WA diteruskan ke tim. Pesan terkirim dari nomormu sendiri dengan awalan [MiloDeck]/[Milo Leader].</p>
+        </div></header>
+        <div class="card">
+          <div class="row wrap">
+            <label class="field inline grow"><span>Nama grup/chat WA tujuan (persis)</span>
+              <input id="waChatTitle" type="text" placeholder="mis. Tim Arena of Gods">
+            </label>
+          </div>
+          <div class="row wrap">
+            <label class="inline"><input type="checkbox" id="waAutoQc"> Kirim laporan Leader ke WA otomatis</label>
+            <label class="inline"><input type="checkbox" id="waReadCmd"> Baca perintah WA (!tim, !milo, !status, !laporan)</label>
+          </div>
+          <div class="row wrap">
+            <button id="waTest" class="btn primary">Tes kirim ke WA</button>
+            <button id="waSendQc" class="btn">Kirim laporan Leader terakhir</button>
+            <span id="waStatus" class="muted"></span>
+          </div>
+          <p class="muted small">Cara pakai: scan QR di bawah sekali dari HP (WhatsApp &gt; Perangkat tertaut), buat/buka grup atau chat tujuan, isi namanya persis di atas, lalu Tes kirim. Biarkan chat tujuan terbuka di tampilan WA ini dan MiloDeck tetap menyala. Perintah hanya diterima dari pesan yang kamu kirim sendiri. Ini otomasi WA Web tidak resmi: pakai wajar untuk grupmu sendiri, karena WhatsApp bisa membatasi nomor yang terdeteksi otomatisasi berlebihan.</p>
+        </div>
+        <div class="card wa-card"><div id="waHost"></div></div>
+      </section>
+
+      <!-- Broadcast -->
+      <section id="page-broadcast" class="page">
+        <header class="page-head"><div>
+          <h1>Broadcast</h1>
+          <p class="muted" data-i18n="broadcastDesc">Kirim satu pesan berurutan ke slot terpilih lewat kotak pesan Muse. Gunakan @NamaSlot untuk mengarahkan hanya ke slot yang disebut.</p>
+        </div></header>
+        <div class="card">
+          <label class="field"><span data-i18n="roomFilter">Filter ruangan</span>
+            <select id="broadcastRoom"><option value="">Semua slot</option></select>
+          </label>
+          <div id="broadcastSlots" class="slot-picker"></div>
+          <textarea id="broadcastText" rows="5" placeholder="Tulis pesan broadcast… contoh: @Akun1 halo, tolong ringkas topik ini"></textarea>
+          <div class="row">
+            <button id="broadcastSend" class="btn primary" data-i18n="sendBroadcast">Kirim Broadcast</button>
+            <span id="broadcastProgress" class="muted"></span>
+          </div>
+          <ul id="broadcastResults" class="result-list"></ul>
+        </div>
+      </section>
+
+      <!-- Muse Talk -->
+      <section id="page-talk" class="page">
+        <header class="page-head"><div>
+          <h1>Ruang Tim</h1>
+          <p class="muted" data-i18n="talkDesc">Ruang tim lokal. Prompt dikirim ke slot Muse terpilih; balasan yang berhasil dibaca dari halaman slot ditampilkan sebagai pesan tim. Ini bukan integrasi resmi dan pembacaan balasan bersifat best-effort.</p>
+        </div></header>
+        <div class="talk-layout">
+          <div class="card">
+            <h2 data-i18n="rooms">Ruangan Divisi</h2>
+            <div id="roomList"></div>
+            <div class="row">
+              <input id="roomName" type="text" placeholder="Nama ruangan baru">
+              <button id="roomCreate" class="btn" data-i18n="create">Buat</button>
+            </div>
+            <h3 data-i18n="roomSlots">Slot di ruangan aktif</h3>
+            <div id="roomSlots" class="slot-picker"></div>
+            <div class="row">
+              <button id="roomRename" class="btn small" data-i18n="rename">Ganti nama</button>
+              <button id="roomDelete" class="btn small danger" data-i18n="delete">Hapus ruangan</button>
+            </div>
+            <hr>
+            <h2>Polling</h2>
+            <input id="pollQuestion" type="text" placeholder="Pertanyaan polling">
+            <textarea id="pollOptions" rows="3" placeholder="Opsi, satu per baris"></textarea>
+            <div class="row">
+              <button id="pollCreate" class="btn" data-i18n="createPoll">Buat polling</button>
+              <label class="inline"><input type="checkbox" id="pollSendToSlots"> <span data-i18n="pollSend">Kirim pertanyaan ke slot ruangan</span></label>
+            </div>
+            <div id="pollList"></div>
+          </div>
+          <div class="card talk-main">
+            <h2 id="talkRoomTitle"></h2>
+            <div id="talkMessages" class="talk-messages"></div>
+            <textarea id="talkText" rows="3" placeholder="Tulis prompt tim… gunakan @NamaSlot untuk slot tertentu"></textarea>
+            <div class="row">
+              <button id="talkSend" class="btn primary" data-i18n="sendToTeam">Kirim ke slot ruangan</button>
+              <span id="talkProgress" class="muted"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stok Konten -->
+      <section id="page-content" class="page">
+        <header class="page-head"><div>
+          <h1 data-i18n="contentTitle">Stok Konten</h1>
+          <p class="muted" data-i18n="contentDesc">Papan kanban lokal. Semua kartu disimpan di komputer ini.</p>
+        </div></header>
+        <div class="card">
+          <div class="row wrap">
+            <input id="cardTitle" type="text" placeholder="Judul kartu" class="grow">
+            <select id="cardColumn">
+              <option value="idea">Ide</option>
+              <option value="draft">Draf</option>
+              <option value="approval">Menunggu Approval</option>
+              <option value="ready">Siap Tayang / Tayang</option>
+            </select>
+            <button id="cardSave" class="btn primary" data-i18n="addCard">Tambah kartu</button>
+            <button id="cardCancelEdit" class="btn ghost hidden" data-i18n="cancel">Batal</button>
+          </div>
+          <textarea id="cardBody" rows="3" placeholder="Isi / naskah / catatan kartu"></textarea>
+          <div class="row">
+            <label class="field inline"><span data-i18n="sendCardTo">Kirim kartu ke slot</span>
+              <select id="cardTargetSlot"></select>
+            </label>
+          </div>
+        </div>
+        <div id="kanban" class="kanban"></div>
+      </section>
+
+      <!-- Skill -->
+      <section id="page-skills" class="page">
+        <header class="page-head"><div>
+          <h1 data-i18n="skillsTitle">Daftar Skill</h1>
+          <p class="muted" data-i18n="skillsDesc">Perpustakaan skill lokal milikmu sendiri (teks). Impor, pratinjau, ekspor, lalu transfer isinya ke slot Muse terpilih lewat kotak pesan.</p>
+        </div></header>
+        <div class="card">
+          <div class="row wrap">
+            <input id="skillName" type="text" placeholder="Nama skill" class="grow">
+            <label class="btn file-btn"><span data-i18n="importFile">Impor file teks</span>
+              <input id="skillFile" type="file" accept=".txt,.md,.json,.yaml,.yml,text/plain" hidden>
+            </label>
+            <button id="skillSave" class="btn primary" data-i18n="saveSkill">Simpan skill</button>
+          </div>
+          <textarea id="skillBody" rows="6" placeholder="Tempel isi skill di sini…"></textarea>
+          <div class="row">
+            <label class="field inline"><span data-i18n="transferTo">Transfer ke slot</span>
+              <select id="skillTargetSlot"></select>
+            </label>
+          </div>
+        </div>
+        <div id="skillList" class="skill-list"></div>
+      </section>
+
+      <!-- Monitor -->
+      <section id="page-monitor" class="page">
+        <header class="page-head">
+          <div>
+            <h1>Monitor</h1>
+            <p class="muted" data-i18n="monitorDesc">Pemakaian dibaca dari teks halaman akun (buka Settings/Usage di slot bila angka tidak terbaca). Bukan API resmi.</p>
+          </div>
+          <div class="row">
+            <button id="checkAllWarm" class="btn" data-i18n="checkWarm">Cek semua slot warm</button>
+            <button id="checkPermissionCards" class="btn" data-i18n="checkPermCards">Cek kartu izin Muse</button>
+          </div>
+        </header>
+        <div id="monitorGrid" class="account-grid"></div>
+        <div class="card">
+          <h2 data-i18n="statsTitle">Statistik Aktivitas Tim (lokal)</h2>
+          <div id="statsSummary"></div>
+          <div id="statsBars"></div>
+        </div>
+        <div class="card">
+          <h2 data-i18n="approvalTitle">Pusat Approval Lokal</h2>
+          <p class="muted" data-i18n="approvalDesc">Approval di sini hanya untuk aksi di dalam aplikasi ini (broadcast/konten/talk bila diaktifkan di Pengaturan). Aplikasi ini tidak pernah mengklik Setuju otomatis pada kartu izin Muse — pembayaran, hapus data, password, dan OTP selalu kamu klik sendiri di slot terkait.</p>
+          <div id="approvalList"></div>
+        </div>
+        <div class="card">
+          <h2 data-i18n="downloadLog">Log Unduhan</h2>
+          <ul id="downloadList" class="result-list"></ul>
+        </div>
+      </section>
+
+      <!-- Sesi -->
+      <section id="page-sessions" class="page">
+        <header class="page-head"><div>
+          <h1 data-i18n="sessionsTitle">Sesi</h1>
+          <p class="muted" data-i18n="sessionsDesc">Kelola tab warm di RAM dan cookie login per slot. Menutup tab RAM tidak menghapus cookie.</p>
+        </div></header>
+        <div class="card">
+          <label class="inline"><input type="checkbox" id="keepAliveGlobal"> <span data-i18n="keepAlive">Mode jaga slot tetap hidup (webview yang pernah dibuka tetap dimuat di background)</span></label>
+          <p class="muted small" data-i18n="keepAliveNote">Mematikan mode ini membuat slot yang ditinggalkan ditutup dari RAM. Cookie login tetap tersimpan di partisi slot.</p>
+        </div>
+        <div id="sessionList"></div>
+      </section>
+
+      <!-- Pengaturan -->
+      <section id="page-settings" class="page">
+        <header class="page-head"><div><h1 data-i18n="settingsTitle">Pengaturan</h1></div></header>
+
+        <div class="card">
+          <h2 data-i18n="appearance">Tampilan & Bahasa</h2>
+          <div class="row wrap">
+            <label class="field inline"><span data-i18n="theme">Tema</span>
+              <select id="themeSelect"><option value="dark">Gelap / Dark</option><option value="light">Terang / Light</option></select>
+            </label>
+            <label class="field inline"><span data-i18n="language">Bahasa</span>
+              <select id="langSelect"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select>
+            </label>
+            <label class="inline"><input type="checkbox" id="requireApproval"> <span data-i18n="requireApproval">Wajib approval lokal sebelum broadcast/konten/talk dikirim</span></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Proxy Manual</h2>
+          <p class="muted" data-i18n="proxyDesc">Proxy HTTP/SOCKS milikmu sendiri, per slot atau satu untuk semua slot. Peringatan: operator proxy dapat melihat metadata lalu lintasmu. Password proxy tidak ditampilkan di log.</p>
+          <div class="row wrap">
+            <select id="proxyScope"><option value="all">Semua akun</option></select>
+            <select id="proxyProtocol">
+              <option value="http">HTTP</option><option value="https">HTTPS</option>
+              <option value="socks5">SOCKS5</option><option value="socks4">SOCKS4</option>
+            </select>
+            <input id="proxyHost" type="text" placeholder="host proxy" class="grow">
+            <input id="proxyPort" type="number" min="1" max="65535" placeholder="port" class="port">
+            <input id="proxyUser" type="text" placeholder="username (opsional)" autocomplete="off">
+            <input id="proxyPass" type="password" placeholder="password (opsional)" autocomplete="new-password">
+          </div>
+          <div class="row wrap">
+            <button id="proxySave" class="btn primary" data-i18n="proxySave">Simpan & terapkan proxy</button>
+            <button id="proxyClear" class="btn danger" data-i18n="proxyClear">Hapus proxy target ini</button>
+            <span id="proxyStatus" class="muted"></span>
+          </div>
+          <div id="proxyCurrent" class="muted small"></div>
+        </div>
+
+        <div class="card">
+          <h2>VPN &amp; Cek IP</h2>
+          <p class="muted" data-i18n="vpnDesc">Aplikasi ini tidak menyediakan VPN dan tidak membundel Tor. Cek IP memakai sesi slot tersebut ke layanan publik api.ipify.org. Untuk VPN, pakai VPN Windows milikmu sendiri.</p>
+          <div class="row wrap">
+            <select id="ipSlot"></select>
+            <button id="checkIp" class="btn" data-i18n="checkIp">Cek IP keluar slot ini</button>
+            <button id="openVpn" class="btn ghost" data-i18n="openVpn">Buka pengaturan VPN Windows</button>
+            <span id="ipResult" class="muted"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 data-i18n="updateTitle">Update Aplikasi</h2>
+          <p class="muted">Fitur/tampilan diperbarui otomatis dari repo GitHub Milo (unduhan kecil ±200 KB, diverifikasi hash). Cangkang aplikasi tetap di PC ini, jadi tidak perlu download besar lagi kecuali ada perubahan mesin.</p>
+          <div class="row wrap">
+            <input id="updateRepo" type="text" placeholder="owner/milodeck" class="grow">
+            <button id="uiUpdateNow" class="btn primary">Cek &amp; pasang update</button>
+            <button id="uiRestart" class="btn hidden">Restart MiloDeck</button>
+            <button id="checkUpdate" class="btn" data-i18n="checkUpdate">Cek rilis besar</button>
+          </div>
+          <div class="row wrap">
+            <label class="inline"><input type="checkbox" id="autoUiUpdate"> Update fitur otomatis saat aplikasi dibuka</label>
+            <span id="uiVersionInfo" class="muted small"></span>
+            <span id="updateResult" class="muted"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 data-i18n="aboutTitle">Tentang & Disclaimer</h2>
+          <div id="aboutInfo" class="muted"></div>
+          <p data-i18n="disclaimer">MiloDeck adalah aplikasi orisinal buatan Milo untuk Muhammad, terinspirasi kebutuhan mengelola banyak akun Muse dalam satu meja kerja. Tidak berafiliasi dengan Meta, bukan aplikasi resmi Muse, dan bukan salinan Musenatix/FNATIX. Akun Muse disiapkan pengguna sendiri; risiko penggunaan banyak akun, proxy, dan otomasi pengiriman pesan ditanggung pengguna. Semua data lokal fitur tim/konten/skill/statistik disimpan di komputer ini.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

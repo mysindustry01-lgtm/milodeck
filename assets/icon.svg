@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Ikon orisinal MiloDeck: huruf M + petir arena. Bukan logo Meta/Muse/FNATIX. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b2450"/>
+      <stop offset="1" stop-color="#3b2a6d"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="url(#g)"/>
+  <path d="M52 192V70l52 54 24-26 24 26 52-54v122h-36V118l-40 42-40-42v74z" fill="#f5f1e6"/>
+  <path d="M196 30l-26 44h20l-14 34 34-46h-21l15-32z" fill="#f5b942"/>
+</svg>
