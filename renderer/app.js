@@ -2133,8 +2133,17 @@ async function pollWaCommands() {
   waBusy = true;
   try {
     const texts = await entry.el.executeJavaScript(`(() => {
-      const nodes = [...document.querySelectorAll('div.message-out span.selectable-text, div.message-out div.copyable-text span')];
-      return nodes.map((e) => (e.innerText || '').trim()).filter(Boolean).slice(-30);
+      const clean = (t) => (t || '').replace(/\s+\d{1,2}[.:]\d{2}\s*$/, '').trim();
+      let nodes = [...document.querySelectorAll(
+        'div.message-out span.selectable-text, div.message-out div.copyable-text span, ' +
+        'div.message-out [data-testid="msg-text"], div.message-out span[dir="ltr"], div.message-out span[dir="auto"]'
+      )];
+      let out = nodes.map((e) => clean(e.innerText)).filter(Boolean);
+      if (!out.length) {
+        out = [...document.querySelectorAll('div.message-out, [data-testid="msg-container"].message-out')]
+          .map((e) => clean(e.innerText)).filter(Boolean);
+      }
+      return [...new Set(out)].slice(-30);
     })()`, true);
     if (!Array.isArray(texts)) return;
     if (!waSeeded) {
