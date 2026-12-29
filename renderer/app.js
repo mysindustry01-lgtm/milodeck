@@ -2391,9 +2391,15 @@ function officeStatus(slot) {
 }
 function deskHtml(slot, leader) {
   const [lamp, status] = officeStatus(slot);
-  const initial = slotName(slot).replace('TIM-', '').slice(0, 1);
+  const gear = { 1: '👑', 2: '💡', 3: '📖', 4: '🎨', 5: '🎬', 6: '💬' }[slot];
   return `<div class="desk${leader ? ' leader' : ''}" data-desk="${slot}" title="Klik untuk membuka ${esc(slotName(slot))}">
-    <div class="avatar">${esc(initial)}</div>
+    <div class="char3d slot${slot}">
+      <div class="char-gear">${gear}</div>
+      <div class="char-head"><span class="eye left"></span><span class="eye right"></span><span class="mouth"></span></div>
+      <div class="char-body"></div>
+      <span class="arm left"></span><span class="arm right"></span>
+      <div class="char-shadow"></div>
+    </div>
     <div class="monitor">${esc(state.leader.episode || 'Arena of Gods')}</div>
     <div class="table"></div>
     <h3>${esc(slotName(slot))}</h3>

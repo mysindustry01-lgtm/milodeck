@@ -148,3 +148,27 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
 .lamp.yellow{background:#f5b921;box-shadow:0 0 10px #f5b921}
 .lamp.grey{background:#69739c}
 .office-note{text-align:center;margin-top:18px}
+
+/* Karakter 3D kantor */
+.desk{perspective:700px}
+.char3d{position:relative;width:96px;height:118px;margin:0 auto;transform-style:preserve-3d;animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotateY(-7deg)}50%{transform:translateY(-6px) rotateY(7deg)}}
+.char-head{position:absolute;left:50%;top:8px;width:58px;height:54px;margin-left:-29px;border-radius:46% 46% 48% 48%;background:radial-gradient(circle at 32% 26%,#fff3d6,#f2c894 55%,#d99a5b);box-shadow:inset -8px -10px 16px #00000033,inset 6px 8px 12px #ffffff88,0 10px 16px #00000055;transform:translateZ(26px)}
+.char-head .eye{position:absolute;top:24px;width:7px;height:10px;border-radius:50%;background:#17203f}
+.char-head .eye.left{left:16px}.char-head .eye.right{right:16px}
+.char-head .mouth{position:absolute;left:50%;top:38px;width:16px;height:8px;margin-left:-8px;border-bottom:3px solid #9a5a33;border-radius:50%}
+.char-body{position:absolute;left:50%;top:58px;width:66px;height:52px;margin-left:-33px;border-radius:26px 26px 14px 14px;background:linear-gradient(145deg,#f5b921,#b97a08);box-shadow:inset -10px -12px 18px #00000040,inset 8px 10px 14px #ffffff55,0 14px 18px #00000055;transform:translateZ(14px)}
+.char3d.slot2 .char-body{background:linear-gradient(145deg,#ffd166,#e09f3e)}
+.char3d.slot3 .char-body{background:linear-gradient(145deg,#7dd3fc,#2563eb)}
+.char3d.slot4 .char-body{background:linear-gradient(145deg,#f0abfc,#9333ea)}
+.char3d.slot5 .char-body{background:linear-gradient(145deg,#6ee7b7,#059669)}
+.char3d.slot6 .char-body{background:linear-gradient(145deg,#fda4af,#e11d48)}
+.char3d .arm{position:absolute;top:72px;width:34px;height:13px;border-radius:8px;background:linear-gradient(180deg,#f2c894,#d99a5b);box-shadow:0 6px 10px #00000044;transform-origin:8px 50%}
+.char3d .arm.left{left:2px;transform:rotate(24deg) translateZ(30px);animation:typeL .5s ease-in-out infinite alternate}
+.char3d .arm.right{right:2px;transform:rotate(-24deg) translateZ(30px);animation:typeR .5s ease-in-out infinite alternate-reverse}
+@keyframes typeL{from{margin-top:0}to{margin-top:5px}}
+@keyframes typeR{from{margin-top:5px}to{margin-top:0}}
+.char-gear{position:absolute;left:50%;top:-14px;transform:translateX(-50%) translateZ(42px);font-size:27px;filter:drop-shadow(0 5px 5px #00000066);z-index:3}
+.char-shadow{position:absolute;left:50%;bottom:-4px;width:76px;height:16px;margin-left:-38px;border-radius:50%;background:radial-gradient(ellipse,#00000088,transparent 70%);transform:rotateX(72deg)}
+.desk .monitor{transform:rotateX(8deg);box-shadow:0 12px 18px #00000055}
+.desk .table{box-shadow:0 10px 14px #00000066}
