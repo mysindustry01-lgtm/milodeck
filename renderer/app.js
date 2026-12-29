@@ -1849,12 +1849,15 @@ async function checkLeaderReply() {
       .replace(/([^\n])(TIM-(?:IDE|CERITA|VISUAL|ANIMASI|CAPTION):)/g, '$1\n$2')
       .replace(/([^\n])(Langkah berikut untuk Muhammad:)/g, '$1\n$2')
       .trim();
-    if (slice.length > 80 && slice !== state.leader.leaderQc) {
+    if (slice.length > 80 && (slice !== state.leader.leaderQc || state.leader.pendingWaQc)) {
       state.leader.leaderQc = slice;
+      const forWa = Boolean(state.leader.pendingWaQc);
+      state.leader.pendingWaQc = false;
       saveLeader();
       renderLeaderQc();
       renderRoomStatus('Laporan Leader masuk. Buka Papan Leader untuk membacanya.');
       toast('Laporan dari Milo Leader sudah masuk di Papan Leader.');
+      if (forWa) state.wa.lastQcHash = '';
       sendLeaderQcToWa();
       if (roomMode) renderRoomLabels();
     }
@@ -2128,6 +2131,7 @@ async function handleWaCommand(text) {
       `Pesan Muhammad lewat WhatsApp untuk semua tim:\n${arg}\n\nKerjakan sesuai peran timmu. Laporkan dengan format baku [NAMA TIM] Status: / Hasil: / File/link: / Kendala: / Usulan langkah berikut:`,
       'broadcast');
     const ok = results.filter((r) => r.ok).length;
+    state.leader.pendingWaQc = true; saveLeader();
     await sendWa(`[MiloDeck] Terkirim ke ${ok}/${TEAM_SLOTS.length} tim. Laporan mereka akan kukumpulkan dan Leader yang membalas di sini.`);
     return;
   }
@@ -2149,6 +2153,7 @@ async function handleWaCommand(text) {
       `Pesan Muhammad lewat WhatsApp untuk Leader dan semua tim:\n${arg}\n\nTim: kerjakan sesuai peranmu dan laporkan format baku [NAMA TIM] Status: / Hasil: / File/link: / Kendala: / Usulan langkah berikut:. Leader: tunggu laporan tim, lalu beri QC format LAPORAN LEADER.`,
       'broadcast');
     const ok = results.filter((r) => r.ok).length;
+    state.leader.pendingWaQc = true; saveLeader();
     await sendWa(`[MiloDeck] Terkirim ke ${ok}/6 akun. Laporan tim kukumpulkan, QC Leader masuk ke sini.`);
     return;
   }
