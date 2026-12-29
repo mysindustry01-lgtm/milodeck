@@ -2279,14 +2279,14 @@ async function pollWaCommands() {
       // Baca perintah dari teks halaman langsung: tahan perubahan class DOM WA.
       const raw = document.body ? (document.body.innerText || document.body.textContent || '') : '';
       const found = raw.match(/!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\\b[^\\n]{0,300}/gi) || [];
-      const plain = raw.split('\\n').map((l) => l.trim()).filter((l) =>
-        l.length >= 8 && l.length <= 500
-        && !l.startsWith('[') && !l.startsWith('!')
-        && l !== title
-        && !/^\\d{1,2}[.:]\\d{2}$/.test(l)
-        && !/^(LAPORAN LEADER|Ringkasan:|TIM-(IDE|CERITA|VISUAL|ANIMASI|CAPTION):|Langkah berikut)/.test(l)
-        && !/^(Ketik pesan|Type a message|Cari|Search|WhatsApp|Hari ini|Kemarin|Today|Yesterday)$/i.test(l)
-      ).slice(-20);
+      // Pesan polos HANYA dari gelembung pesan keluar di percakapan yang
+      // terbuka (bukan daftar chat di kiri, bukan pesan orang lain).
+      const plain = [...document.querySelectorAll('div.message-out span.selectable-text, div.message-out span.copyable-text')]
+        .map((e) => (e.innerText || e.textContent || '').trim())
+        .filter((l) => l.length >= 8 && l.length <= 500
+          && !l.startsWith('[') && !l.startsWith('!')
+          && !/^(LAPORAN LEADER|Ringkasan:|TIM-(IDE|CERITA|VISUAL|ANIMASI|CAPTION):)/.test(l))
+        .slice(-20);
       return { cmds: found.map((l) => l.trim()).slice(-30), plain };
     })()`, true);
     const plainLines = (texts && Array.isArray(texts.plain)) ? texts.plain : [];
