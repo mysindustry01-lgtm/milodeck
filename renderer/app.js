@@ -1654,10 +1654,8 @@ document.getElementById('leaderTemplate').addEventListener('change', (e) => {
 document.getElementById('leaderCopyTemplate').addEventListener('click', () => {
   copyText(leaderTemplateText(state.leader.template || 'brief'), 'Template tersalin.');
 });
-document.getElementById('leaderCommandSend').addEventListener('click', async () => {
-  const cmd = document.getElementById('leaderCommand').value.trim();
+async function sendLeaderCommandText(cmd) {
   const statusEl = document.getElementById('leaderCommandStatus');
-  if (!cmd) { toast('Tulis perintahnya dulu.'); return; }
   ensureWebview(1);
   let baseline = '';
   try { baseline = packHash(extractBroadcastBlock(await pageText(1))); } catch { /* slot belum siap */ }
@@ -1672,6 +1670,12 @@ document.getElementById('leaderCommandSend').addEventListener('click', async () 
   if (statusEl) statusEl.textContent = res.ok
     ? 'Perintah terkirim ke Leader. Begitu broadcast-nya jadi, MiloDeck otomatis menyebarkannya ke 5 tim.'
     : 'Gagal mengirim ke Leader: ' + (res.error || 'tidak diketahui') + '. Pastikan Slot 1 terbuka dan sudah login.';
+  return res;
+}
+document.getElementById('leaderCommandSend').addEventListener('click', async () => {
+  const cmd = document.getElementById('leaderCommand').value.trim();
+  if (!cmd) { toast('Tulis perintahnya dulu.'); return; }
+  const res = await sendLeaderCommandText(cmd);
   if (res.ok) document.getElementById('leaderCommand').value = '';
 });
 document.getElementById('leaderToBroadcast').addEventListener('click', () => {
@@ -2255,7 +2259,7 @@ async function pollWaCommands() {
   waBusy = true;
   try {
     const title = (state.wa.chatTitle || '').trim();
-    const texts = await entry.el.executeJavaScript(`(async () => {
+    let texts = await entry.el.executeJavaScript(`(async () => {
       const title = ${JSON.stringify(title)};
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       // Pastikan percakapan tujuan terbuka; kalau belum, klik di daftar chat.
@@ -2274,9 +2278,19 @@ async function pollWaCommands() {
       // Baca perintah dari teks halaman langsung: tahan perubahan class DOM WA.
       const raw = document.body ? (document.body.innerText || document.body.textContent || '') : '';
       const found = raw.match(/!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\\b[^\\n]{0,300}/gi) || [];
-      return found.map((l) => l.trim()).slice(-30);
+      const plain = raw.split('\\n').map((l) => l.trim()).filter((l) =>
+        l.length >= 8 && l.length <= 500
+        && !l.startsWith('[') && !l.startsWith('!')
+        && l !== title
+        && !/^\\d{1,2}[.:]\\d{2}$/.test(l)
+        && !/^(LAPORAN LEADER|Ringkasan:|TIM-(IDE|CERITA|VISUAL|ANIMASI|CAPTION):|Langkah berikut)/.test(l)
+        && !/^(Ketik pesan|Type a message|Cari|Search|WhatsApp|Hari ini|Kemarin|Today|Yesterday)$/i.test(l)
+      ).slice(-20);
+      return { cmds: found.map((l) => l.trim()).slice(-30), plain };
     })()`, true);
-    if (!Array.isArray(texts)) { waStatus('Bot WA: pembacaan perintah tidak menghasilkan data.'); return; }
+    const plainLines = (texts && Array.isArray(texts.plain)) ? texts.plain : [];
+    if (!texts || !Array.isArray(texts.cmds)) { waStatus('Bot WA: pembacaan perintah tidak menghasilkan data.'); return; }
+    texts = texts.cmds;
     waStatus(`Bot WA aktif · perintah terbaca di grup: ${texts.length} · cek terakhir ${new Date().toLocaleTimeString('id-ID')}`);
     const counts = {};
     const keyed = texts.map((t) => {
@@ -2284,13 +2298,33 @@ async function pollWaCommands() {
       counts[h] = (counts[h] || 0) + 1;
       return { text: t, key: h + '#' + counts[h] };
     });
+    const plainCounts = {};
+    const plainKeyed = plainLines.map((t) => {
+      const h = packHash(t);
+      plainCounts[h] = (plainCounts[h] || 0) + 1;
+      return { text: t, key: 'p' + h + '#' + plainCounts[h] };
+    });
     if (!waSeeded) {
       // Putaran pertama: tandai pesan lama sebagai sudah dibaca,
       // supaya perintah lama tidak jalan lagi.
       state.wa.seen = keyed.map((k) => k.key).slice(-80);
+      state.wa.plainSeen = plainKeyed.map((k) => k.key).slice(-80);
       saveWa();
       waSeeded = true;
       return;
+    }
+    state.wa.plainSeen = state.wa.plainSeen || [];
+    for (const { text, key } of plainKeyed) {
+      if (state.wa.plainSeen.includes(key)) continue;
+      state.wa.plainSeen.push(key);
+      state.wa.plainSeen = state.wa.plainSeen.slice(-80);
+      saveWa();
+      // Pesan polos dari Muhammad di grup = perintah untuk Leader.
+      // Leader mengubahnya jadi broadcast, MiloDeck meneruskan ke tim.
+      const res = await sendLeaderCommandText(text);
+      await sendWa(res.ok
+        ? '[MiloDeck] Perintah diterima. Leader menyusun broadcast-nya, lalu kuteruskan ke kelima tim. Aku diam sampai semua menjawab, hasil akhir kukirim sekali di sini.'
+        : '[MiloDeck] Gagal meneruskan perintah ke Leader: ' + (res.error || 'tidak diketahui'));
     }
     for (const { text, key } of keyed) {
       if (state.wa.seen.includes(key)) continue;
@@ -2321,7 +2355,7 @@ document.getElementById('waReadCmd').addEventListener('change', (e) => {
   state.wa.readCmd = e.target.checked; saveWa(); waSeeded = false;
 });
 document.getElementById('waTest').addEventListener('click', async () => {
-  if (await sendWa('[MiloDeck] Tes bot WA berhasil. Laporan Milo Leader akan masuk ke chat ini. Perintah: !status, !laporan, !semua <pesan>, !tim <pesan>, !milo <pesan>, !ide/!cerita/!visual/!animasi/!caption <pesan>.')) {
+  if (await sendWa('[MiloDeck] Tes bot WA berhasil. Cukup ketik perintah biasa di grup ini, Leader yang menyusun broadcast dan MiloDeck meneruskannya ke tim.')) {
     toast('Tes WA terkirim.');
   }
 });
