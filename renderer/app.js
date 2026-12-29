@@ -1819,19 +1819,24 @@ function packHash(text) {
 async function sendPackToLeader(force) {
   const got = TEAM_SLOTS.filter((s) => (state.leader.reports[s] || '').trim()).length;
   if (!got) { toast('Belum ada laporan tim yang terkumpul.'); return false; }
-  if (got < TEAM_SLOTS.length && !force) return false;
   if (!force && state.leader.waWait) {
     const base = state.leader.waWait.baseline || {};
-    const answered = TEAM_SLOTS.filter((slot) =>
-      packHash((state.leader.reports[slot] || '').replace(/\s+/g, ' ')) !== base[slot]).length;
-    if (answered < TEAM_SLOTS.length) {
-      renderRoomStatus(`Menunggu jawaban tim untuk pesan WA: ${answered}/5 terkumpul. Hasil dikirim sekali setelah semua menjawab.`);
+    const answeredSlots = TEAM_SLOTS.filter((slot) =>
+      packHash((state.leader.reports[slot] || '').replace(/\s+/g, ' ')) !== base[slot]);
+    const waitedMs = Date.now() - (state.leader.waWait.since || Date.now());
+    if (answeredSlots.length < TEAM_SLOTS.length && waitedMs < 8 * 60 * 1000) {
+      renderRoomStatus(`Menunggu jawaban tim: ${answeredSlots.length}/5 terkumpul. Hasil dikirim setelah semua menjawab, atau otomatis setelah 8 menit.`);
       return false;
+    }
+    if (answeredSlots.length < TEAM_SLOTS.length) {
+      const missing = TEAM_SLOTS.filter((slot) => !answeredSlots.includes(slot)).map((slot) => slotName(slot)).join(', ');
+      sendWa(`[MiloDeck] Sudah 8 menit, ${missing} belum menjawab. Hasil sebagian (${answeredSlots.length}/5) kukirim ke Leader sekarang, QC-nya menyusul di sini.`);
     }
     state.leader.waWait = null;
     state.leader.sentAt = 0; // lewati jeda anti-spam: ini hasil yang ditunggu
+    state.leader.sentHash = '';
     saveLeader();
-  }
+  } else if (got < TEAM_SLOTS.length && !force) return false;
   const pack = leaderPackText();
   const hash = packHash(pack.replace(/^Dikumpulkan:.*$/m, '').replace(/\s+/g, ' '));
   if (!force && hash === state.leader.sentHash) return false;
@@ -2205,7 +2210,14 @@ async function handleWaCommand(text) {
   const arg = (m[2] || '').trim();
   if (cmd === 'status') {
     const got = TEAM_SLOTS.filter((s) => (state.leader.reports[s] || '').trim()).length;
-    await sendWa(`[MiloDeck] Status: laporan terkumpul ${got}/5 tim. Episode: ${state.leader.episode || '-'}. ${state.leader.leaderQc ? 'Laporan Leader sudah siap.' : 'Laporan Leader belum ada.'}`);
+    let waitNote = '';
+    if (state.leader.waWait) {
+      const base = state.leader.waWait.baseline || {};
+      const missing = TEAM_SLOTS.filter((slot) =>
+        packHash((state.leader.reports[slot] || '').replace(/\s+/g, ' ')) === base[slot]).map((slot) => slotName(slot));
+      waitNote = missing.length ? ` Masih menunggu jawaban: ${missing.join(', ')}.` : ' Semua tim sudah menjawab.';
+    }
+    await sendWa(`[MiloDeck] Status: laporan terkumpul ${got}/5 tim. Episode: ${state.leader.episode || '-'}.${waitNote} ${state.leader.leaderQc ? 'Laporan Leader sudah siap.' : 'Laporan Leader belum ada.'}`);
     return;
   }
   if (cmd === 'laporan') {
