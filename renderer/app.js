@@ -2208,6 +2208,8 @@ async function pollWaCommands() {
       state.wa.seen.push(key);
       state.wa.seen = state.wa.seen.slice(-80);
       saveWa();
+      // Abaikan teks bantuan bot sendiri yang memuat contoh perintah.
+      if (/<pesan>/.test(text)) continue;
       if (/^!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b/i.test(text)) await handleWaCommand(text);
     }
   } catch (err) { waStatus('Bot WA error baca perintah: ' + (err.message || err)); } finally {
