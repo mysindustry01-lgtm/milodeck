@@ -5,9 +5,18 @@
  * Setiap slot memakai partisi sesi Electron terpisah (persist:milodeck-accN)
  * sehingga cookie/login/storage tiap akun tidak tercampur.
  */
-const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, session, shell, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const path = require('path');
+
+// Anti-idle saat jendela diminimize: jangan perlambat timer/renderer
+// di latar, dan cegah suspensi aplikasi oleh sistem.
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.whenReady().then(() => {
+  try { powerSaveBlocker.start('prevent-app-suspension'); } catch { /* abaikan */ }
+});
 
 const SLOT_COUNT = 10;
 const PARTITIONS = [...Array.from({ length: SLOT_COUNT }, (_, i) => `persist:milodeck-acc${i + 1}`), 'persist:milodeck-wa'];
