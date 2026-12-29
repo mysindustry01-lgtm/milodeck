@@ -2045,8 +2045,35 @@ async function sendLeaderQcToWa() {
     saveWa();
   }
 }
+
+const WA_TEAM_COMMANDS = { ide: 2, cerita: 3, visual: 4, animasi: 5, caption: 6 };
+// Tunggu balasan satu slot lalu teruskan ke WA dengan awalan nama tim.
+// Best-effort: membandingkan teks halaman sebelum/sesudah kirim.
+async function relaySlotReplyToWa(slot, beforeText) {
+  const name = slotName(slot);
+  let lastLen = beforeText.length;
+  let stable = 0;
+  for (let i = 0; i < 24; i += 1) {
+    await new Promise((r) => setTimeout(r, 10000));
+    let text = '';
+    try { text = await pageText(slot); } catch { continue; }
+    if (text.length > lastLen + 40) { lastLen = text.length; stable = 0; continue; }
+    if (text.length > beforeText.length + 120) {
+      stable += 1;
+      if (stable >= 2) {
+        let tail = text.slice(beforeText.length).trim();
+        tail = tail.split(/\n(?:Kirim pesan|Message Muse|Tanya Muse|Ask Muse)\b/)[0].trim();
+        if (tail.length > 1800) tail = tail.slice(-1800);
+        if (tail) await sendWa(`[${name}]\n${tail}`);
+        return;
+      }
+    }
+  }
+  await sendWa(`[MiloDeck] ${name} belum membalas dalam 4 menit. Cek slotnya di MiloDeck.`);
+}
+
 async function handleWaCommand(text) {
-  const m = /^!(tim|milo|status|laporan)\b\s*([\s\S]*)$/i.exec(text.trim());
+  const m = /^!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b\s*([\s\S]*)$/i.exec(text.trim());
   if (!m) return;
   const cmd = m[1].toLowerCase();
   const arg = (m[2] || '').trim();
@@ -2069,6 +2096,27 @@ async function handleWaCommand(text) {
       'broadcast');
     const ok = results.filter((r) => r.ok).length;
     await sendWa(`[MiloDeck] Terkirim ke ${ok}/${TEAM_SLOTS.length} tim. Laporan mereka akan kukumpulkan dan Leader yang membalas di sini.`);
+    return;
+  }
+  if (WA_TEAM_COMMANDS[cmd]) {
+    const slot = WA_TEAM_COMMANDS[cmd];
+    let before = '';
+    try { before = await pageText(slot); } catch { /* slot belum siap */ }
+    const res = await sendToSlot(slot,
+      `Pesan Muhammad lewat WhatsApp untuk ${slotName(slot)}:\n${arg}\n\nBalas singkat dan jelas, karena balasanmu diteruskan ke grup WhatsApp.`);
+    await sendWa(res.ok
+      ? `[MiloDeck] Terkirim ke ${slotName(slot)}. Balasannya kuteruskan ke sini.`
+      : `[MiloDeck] Gagal kirim ke ${slotName(slot)}: ` + (res.error || 'tidak diketahui'));
+    if (res.ok) relaySlotReplyToWa(slot, before);
+    return;
+  }
+  if (cmd === 'semua') {
+    await sendWa('[MiloDeck] Meneruskan ke Milo Leader + semua tim…');
+    const results = await runBroadcast([1, ...TEAM_SLOTS],
+      `Pesan Muhammad lewat WhatsApp untuk Leader dan semua tim:\n${arg}\n\nTim: kerjakan sesuai peranmu dan laporkan format baku [NAMA TIM] Status: / Hasil: / File/link: / Kendala: / Usulan langkah berikut:. Leader: tunggu laporan tim, lalu beri QC format LAPORAN LEADER.`,
+      'broadcast');
+    const ok = results.filter((r) => r.ok).length;
+    await sendWa(`[MiloDeck] Terkirim ke ${ok}/6 akun. Laporan tim kukumpulkan, QC Leader masuk ke sini.`);
     return;
   }
   if (cmd === 'milo') {
@@ -2103,7 +2151,7 @@ async function pollWaCommands() {
       state.wa.seen.push(hash);
       state.wa.seen = state.wa.seen.slice(-60);
       saveWa();
-      if (/^!(tim|milo|status|laporan)\b/i.test(text)) await handleWaCommand(text);
+      if (/^!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b/i.test(text)) await handleWaCommand(text);
     }
   } catch { /* WA Web belum siap */ } finally {
     waBusy = false;
@@ -2125,7 +2173,7 @@ document.getElementById('waReadCmd').addEventListener('change', (e) => {
   state.wa.readCmd = e.target.checked; saveWa(); waSeeded = false;
 });
 document.getElementById('waTest').addEventListener('click', async () => {
-  if (await sendWa('[MiloDeck] Tes bot WA berhasil. Laporan Milo Leader akan masuk ke chat ini. Perintah: !status, !laporan, !tim <pesan>, !milo <pesan>.')) {
+  if (await sendWa('[MiloDeck] Tes bot WA berhasil. Laporan Milo Leader akan masuk ke chat ini. Perintah: !status, !laporan, !semua <pesan>, !tim <pesan>, !milo <pesan>, !ide/!cerita/!visual/!animasi/!caption <pesan>.')) {
     toast('Tes WA terkirim.');
   }
 });
