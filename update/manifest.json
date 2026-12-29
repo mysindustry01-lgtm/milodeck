@@ -1,5 +1,5 @@
 {
-  "version": "1.4.8",
+  "version": "1.4.9",
   "minShell": "1.3.0",
   "files": [
     {
@@ -11,8 +11,8 @@
     {
       "path": "renderer/app.js",
       "dest": "app.js",
-      "sha256": "66bee67c78af3deee0932ac7c96d9fa22efabb28f9466ec5bcf01c7d0f6e9e4b",
-      "bytes": 113946
+      "sha256": "95b5d01c0536edb80c240b59c1b31c1ee703b0eb8e76c971477a204046f16c81",
+      "bytes": 114231
     },
     {
       "path": "renderer/styles.css",

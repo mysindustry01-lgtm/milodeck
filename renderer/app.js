@@ -1857,8 +1857,7 @@ async function checkLeaderReply() {
       renderLeaderQc();
       renderRoomStatus('Laporan Leader masuk. Buka Papan Leader untuk membacanya.');
       toast('Laporan dari Milo Leader sudah masuk di Papan Leader.');
-      if (forWa) state.wa.lastQcHash = '';
-      sendLeaderQcToWa();
+      sendLeaderQcToWa(forWa);
       if (roomMode) renderRoomLabels();
     }
   } catch { /* halaman belum siap, coba lagi di putaran berikut */ }
@@ -2082,10 +2081,15 @@ async function sendWaNow(text) {
     return false;
   }
 }
-async function sendLeaderQcToWa() {
+async function sendLeaderQcToWa(fromCommand) {
   if (!state.wa.autoQc || !state.leader.leaderQc) return;
-  const hash = packHash(state.leader.leaderQc);
-  if (hash === state.wa.lastQcHash) return;
+  const hash = packHash(state.leader.leaderQc.replace(/\s+/g, ' '));
+  if (hash === state.wa.lastQcHash) {
+    // QC sama persis dengan yang sudah masuk grup: cukup catatan singkat,
+    // jangan kirim ulang laporan penuhnya.
+    if (fromCommand) await sendWa('[MiloDeck] QC Leader sama seperti sebelumnya, belum ada perubahan hasil tim. Ketik !laporan bila ingin dikirim ulang penuh.');
+    return;
+  }
   if (await sendWa('[Milo Leader]\n' + state.leader.leaderQc)) {
     state.wa.lastQcHash = hash;
     saveWa();
