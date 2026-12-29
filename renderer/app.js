@@ -1974,7 +1974,17 @@ function buildWaSendScript(title, message) {
       box = candidates.find(visible) || candidates[candidates.length - 1] || null;
       if (!box) await sleep(500);
     }
-    if (!box) return { ok: false, error: 'Kotak pesan WA tidak ketemu. Buka halaman Bot WA, pastikan QR sudah discan dan chat tujuan terbuka, lalu coba lagi.' };
+    if (!box) {
+      const diag = {
+        url: location.href,
+        qr: Boolean(document.querySelector('canvas, [data-testid="qrcode"], [data-ref]')),
+        chatRows: document.querySelectorAll('[role="row"], [role="listitem"]').length,
+        editable: document.querySelectorAll('[contenteditable]').length,
+        header: headerTitles.slice(0, 3).join(' | '),
+        title: document.title
+      };
+      return { ok: false, error: 'Kotak pesan WA tidak ketemu. Diagnosa: ' + JSON.stringify(diag) };
+    }
     box.focus();
     document.execCommand('selectAll', false, null);
     if (!document.execCommand('insertText', false, msg)) {
