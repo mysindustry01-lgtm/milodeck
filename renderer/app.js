@@ -2022,6 +2022,16 @@ function buildWaSendScript(title, message) {
       box = candidates.find(visible) || candidates[candidates.length - 1] || null;
       if (!box) await sleep(500);
     }
+    if (box) {
+      // Jangan menimpa draf yang sedang diketik Muhammad: tunggu sampai
+      // kotak pesan kosong (terkirim/dihapus) sebelum bot mengirim.
+      for (let i = 0; i < 120; i += 1) {
+        const draft = (box.innerText || box.textContent || '').trim();
+        if (!draft) break;
+        if (i === 119) return { ok: false, error: 'Bot menunggu draf pesanmu selesai diketik/dikirim dulu.' };
+        await sleep(500);
+      }
+    }
     if (!box) {
       const diag = {
         url: location.href,
