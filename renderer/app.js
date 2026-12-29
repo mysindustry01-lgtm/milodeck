@@ -2286,21 +2286,10 @@ setInterval(() => {
   for (const slot of ROOM_KEEPALIVE_SLOTS) {
     const entry = webviews.get(slot);
     if (!entry) { ensureWebview(slot); continue; }
-    if (!entry.domReady) continue;
-    if (entry.loading && entry.loadingSince && Date.now() - entry.loadingSince > 90000) {
-      entry.loadingSince = Date.now();
-      try { entry.el.reload(); } catch { /* abaikan */ }
-      continue;
-    }
-    try {
-      const x = 200 + Math.floor(Math.random() * 300);
-      const y = 200 + Math.floor(Math.random() * 300);
-      entry.el.sendInputEvent({ type: 'mouseMove', x, y });
-      entry.el.sendInputEvent({ type: 'mouseWheel', x, y, deltaY: 1, canScroll: true });
-      entry.el.sendInputEvent({ type: 'mouseWheel', x, y, deltaY: -1, canScroll: true });
-    } catch { /* abaikan */ }
-    entry.el.executeJavaScript('window.__milodeckPing = Date.now(); document.visibilityState')
-      .catch(() => { try { entry.el.reload(); } catch { /* abaikan */ } });
+    if (!entry.domReady || entry.loading) continue;
+    // Ping sangat ringan saja. Tanpa input paksa dan tanpa reload:
+    // keduanya terbukti mengacaukan tampilan slot.
+    entry.el.executeJavaScript('window.__milodeckPing = Date.now()').catch(() => {});
   }
 }, 60000);
 
