@@ -238,7 +238,8 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      webviewTag: true
+      webviewTag: true,
+      backgroundThrottling: false
     }
   });
   mainWindow.setMenuBarVisibility(false);
@@ -278,6 +279,7 @@ function createWindow() {
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
     webPreferences.sandbox = true;
+    webPreferences.backgroundThrottling = false;
   });
 }
 

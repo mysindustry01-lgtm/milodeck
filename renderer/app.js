@@ -405,7 +405,11 @@ function ensureWebview(slot) {
   updateWarmSummary();
   return entry;
 }
-function destroyWebview(slot) {
+function destroyWebview(slot, force) {
+  if (!force && slot >= 1 && slot <= 6) {
+    toast(slotName(slot) + ' dijaga tetap aktif untuk Ruang Satu/broadcast. Tutup MiloDeck bila ingin menghentikannya.');
+    return;
+  }
   const entry = webviews.get(slot);
   if (!entry) return;
   entry.el.remove();
@@ -626,12 +630,11 @@ function maybeQueueApproval(kind, payload, execute) {
 }
 
 async function runBroadcast(slots, message, kind) {
-  const results = [];
-  for (const slot of slots) {
+  const results = await Promise.all(slots.map(async (slot) => {
     const res = await sendToSlot(slot, message);
-    results.push({ slot, ...res });
     if (res.ok) bumpStat(kind === 'talk' ? 'talk' : 'broadcast', slot);
-  }
+    return { slot, ...res };
+  }));
   return results;
 }
 
@@ -2231,6 +2234,32 @@ setInterval(pollWaCommands, 15000);
 setTimeout(() => { if ((state.wa.chatTitle || '').trim()) ensureWaWebview(); }, 2500);
 
 
+
+
+// ---------- Anti-idle Ruang Satu ----------
+// Slot 1-6 dipanaskan otomatis saat aplikasi dibuka (bergiliran supaya
+// tidak membebani jaringan) dan dijaga tetap hidup: ping ringan tiap
+// 60 detik, muat ulang otomatis bila guest crash. Broadcast jadi
+// langsung jalan tanpa menunggu slot bangun/login ulang.
+const ROOM_KEEPALIVE_SLOTS = [1, 2, 3, 4, 5, 6];
+ROOM_KEEPALIVE_SLOTS.forEach((slot, i) => {
+  setTimeout(() => {
+    const entry = ensureWebview(slot);
+    entry.el.addEventListener('crashed', () => {
+      toast(slotName(slot) + ' crash, memuat ulang otomatis…');
+      try { entry.el.reload(); } catch { /* abaikan */ }
+    });
+  }, 1500 + i * 1200);
+});
+setInterval(() => {
+  for (const slot of ROOM_KEEPALIVE_SLOTS) {
+    const entry = webviews.get(slot);
+    if (!entry) { ensureWebview(slot); continue; }
+    if (!entry.domReady) continue;
+    entry.el.executeJavaScript('window.__milodeckPing = Date.now(); document.visibilityState')
+      .catch(() => { try { entry.el.reload(); } catch { /* abaikan */ } });
+  }
+}, 60000);
 
 // ---------- Update UI otomatis (v1.3) ----------
 state.settings = Object.assign({ autoUiUpdate: true }, state.settings || {});
