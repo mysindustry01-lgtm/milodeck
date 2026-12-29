@@ -2184,7 +2184,7 @@ async function pollWaCommands() {
       }
       // Baca perintah dari teks halaman langsung: tahan perubahan class DOM WA.
       const raw = document.body ? (document.body.innerText || document.body.textContent || '') : '';
-      const found = raw.match(/!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b[^\n]{0,300}/gi) || [];
+      const found = raw.match(/!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\\b[^\\n]{0,300}/gi) || [];
       return found.map((l) => l.trim()).slice(-30);
     })()`, true);
     if (!Array.isArray(texts)) { waStatus('Bot WA: pembacaan perintah tidak menghasilkan data.'); return; }
