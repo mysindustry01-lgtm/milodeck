@@ -1673,6 +1673,84 @@ async function sendLeaderCommandText(cmd) {
     : 'Gagal mengirim ke Leader: ' + (res.error || 'tidak diketahui') + '. Pastikan Slot 1 terbuka dan sudah login.';
   return res;
 }
+async function transferVisualImageToAnimasi(auto) {
+  const statusEl = document.getElementById('leaderCommandStatus');
+  const visual = webviews.get(4);
+  const animasi = webviews.get(5);
+  if (!visual || !visual.domReady || !animasi || !animasi.domReady) {
+    if (!auto) toast('Buka slot TIM-VISUAL dan TIM-ANIMASI dulu (atau Ruang Satu), lalu coba lagi.');
+    return false;
+  }
+  if (statusEl) statusEl.textContent = 'Mengambil gambar terbaru dari TIM-VISUAL…';
+  let dataUrl = '';
+  try {
+    dataUrl = await visual.el.executeJavaScript(`(async () => {
+      const imgs = [...document.querySelectorAll('img')]
+        .filter((i) => (i.naturalWidth || i.width) >= 200 && (i.naturalHeight || i.height) >= 200);
+      if (!imgs.length) return '';
+      const img = imgs[imgs.length - 1];
+      try {
+        const res = await fetch(img.currentSrc || img.src);
+        const blob = await res.blob();
+        return await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result || ''));
+          r.onerror = () => resolve('');
+          r.readAsDataURL(blob);
+        });
+      } catch {
+        try {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          c.getContext('2d').drawImage(img, 0, 0);
+          return c.toDataURL('image/png');
+        } catch { return ''; }
+      }
+    })()`, true);
+  } catch { dataUrl = ''; }
+  if (!dataUrl || !String(dataUrl).startsWith('data:image/')) {
+    if (statusEl) statusEl.textContent = 'Gambar keyframe belum ketemu di chat TIM-VISUAL. Pastikan gambarnya sudah tampil di slot itu.';
+    if (!auto) toast('Gambar belum ketemu di TIM-VISUAL.');
+    return false;
+  }
+  const imgHash = packHash(String(dataUrl).slice(0, 4000) + ':' + String(dataUrl).length);
+  if (auto && state.leader.lastTransferredImage === imgHash) return false;
+  if (statusEl) statusEl.textContent = 'Mengunggah gambar ke TIM-ANIMASI…';
+  let uploaded = false;
+  try {
+    uploaded = await animasi.el.executeJavaScript(`(async () => {
+      const dataUrl = ${JSON.stringify('__DATA_URL__')};
+      const input = document.querySelector('input[type="file"]');
+      if (!input) return false;
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], 'keyframe-visual.png', { type: blob.type || 'image/png' });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`.replace('__DATA_URL__', String(dataUrl).replace(/"/g, '')), true);
+  } catch { uploaded = false; }
+  if (!uploaded) {
+    if (statusEl) statusEl.textContent = 'Gagal mengunggah ke TIM-ANIMASI: kotak unggah file tidak ketemu. Buka chat TIM-ANIMASI lalu coba lagi.';
+    return false;
+  }
+  state.leader.lastTransferredImage = imgHash;
+  saveLeader();
+  await new Promise((r) => setTimeout(r, 1500));
+  const res = await sendToSlot(5,
+    'File gambar keyframe dari TIM-VISUAL sudah terlampir di chat ini (dikirim otomatis oleh MiloDeck). '
+    + 'Pakai gambar ini sebagai keyframe Adegan 1 EP001: generate 1 klip uji Google Flow Veo 3.1 Lite Frames to Video, vertikal 9:16, 8 detik, 720p, 1 output. '
+    + 'Lalu laporkan format baku [TIM-ANIMASI] Status: / Hasil: / File/link: / Kendala: / Usulan langkah berikut: untuk QC Leader sebelum adegan lain dikerjakan.');
+  if (statusEl) statusEl.textContent = res.ok
+    ? 'Gambar keyframe terkirim ke TIM-ANIMASI beserta perintah generate-nya.'
+    : 'Gambar terunggah, tetapi pesan perintah gagal terkirim: ' + (res.error || 'tidak diketahui');
+  if (res.ok) toast('Keyframe TIM-VISUAL terkirim ke TIM-ANIMASI.');
+  return res.ok;
+}
+document.getElementById('transferKeyframe').addEventListener('click', () => transferVisualImageToAnimasi(false));
 document.getElementById('leaderCommandSend').addEventListener('click', async () => {
   const cmd = document.getElementById('leaderCommand').value.trim();
   if (!cmd) { toast('Tulis perintahnya dulu.'); return; }
@@ -1942,6 +2020,7 @@ async function collectReports(manual) {
     }
     if (changed) {
       saveLeader();
+      transferVisualImageToAnimasi(true).catch(() => {});
       if (document.getElementById('page-leader').classList.contains('active')) renderLeader();
       if (roomMode) renderRoomLabels();
       toast(`${changed} laporan tim terkumpul otomatis.`);
