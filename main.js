@@ -14,9 +14,22 @@ const path = require('path');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-app.whenReady().then(() => {
-  try { powerSaveBlocker.start('prevent-app-suspension'); } catch { /* abaikan */ }
-});
+let ecoBlockerId = null;
+function setEcoMode(eco) {
+  try {
+    if (eco) {
+      if (ecoBlockerId !== null && powerSaveBlocker.isStarted(ecoBlockerId)) {
+        powerSaveBlocker.stop(ecoBlockerId);
+      }
+      ecoBlockerId = null;
+    } else if (ecoBlockerId === null) {
+      ecoBlockerId = powerSaveBlocker.start('prevent-app-suspension');
+    }
+  } catch { /* abaikan */ }
+  return { eco: Boolean(eco) };
+}
+app.whenReady().then(() => setEcoMode(false));
+ipcMain.handle('set-eco-mode', (_event, eco) => setEcoMode(Boolean(eco)));
 
 const SLOT_COUNT = 10;
 const PARTITIONS = [...Array.from({ length: SLOT_COUNT }, (_, i) => `persist:milodeck-acc${i + 1}`), 'persist:milodeck-wa'];

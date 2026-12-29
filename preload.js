@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   uiUpdateStatus: () => ipcRenderer.invoke('ui-update-status'),
   uiUpdateApply: (repo) => ipcRenderer.invoke('ui-update-apply', repo),
   restartApp: () => ipcRenderer.invoke('restart-app'),
+  setEcoMode: (eco) => ipcRenderer.invoke('set-eco-mode', eco),
   onDownloadLog: (callback) => {
     ipcRenderer.on('download-log', (_event, log) => callback(log));
   },

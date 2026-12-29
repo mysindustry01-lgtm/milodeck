@@ -2352,6 +2352,12 @@ async function applyUiUpdate(manual) {
 document.getElementById('updateRepo').addEventListener('input', (e) => {
   state.settings.updateRepo = e.target.value.trim(); save('settings', state.settings);
 });
+document.getElementById('ecoMode').addEventListener('change', async (e) => {
+  state.settings.ecoMode = e.target.checked;
+  save('settings', state.settings);
+  if (window.api.setEcoMode) await window.api.setEcoMode(e.target.checked).catch(() => {});
+  toast(e.target.checked ? 'Mode Hemat menyala: anti-idle mati, hemat baterai.' : 'Mode Hemat mati: anti-idle menyala, slot tetap aktif saat minimize.');
+});
 document.getElementById('autoUiUpdate').addEventListener('change', (e) => {
   state.settings.autoUiUpdate = e.target.checked; save('settings', state.settings);
 });
@@ -2359,6 +2365,8 @@ document.getElementById('uiUpdateNow').addEventListener('click', () => applyUiUp
 document.getElementById('uiRestart').addEventListener('click', () => window.api.restartApp());
 setTimeout(() => {
   document.getElementById('autoUiUpdate').checked = Boolean(state.settings.autoUiUpdate);
+  document.getElementById('ecoMode').checked = Boolean(state.settings.ecoMode);
+  if (window.api.setEcoMode) window.api.setEcoMode(Boolean(state.settings.ecoMode)).catch(() => {});
   refreshUiVersionInfo();
   if (state.settings.autoUiUpdate && state.settings.updateRepo) applyUiUpdate(false);
 }, 3000);

@@ -1,18 +1,18 @@
 {
-  "version": "1.5.2",
+  "version": "1.6.1",
   "minShell": "1.3.0",
   "files": [
     {
       "path": "renderer/index.html",
       "dest": "index.html",
-      "sha256": "6aa86dd490355efec3826ff29334a8818b13eaaa99479e2674179426b5ceec7a",
-      "bytes": 23453
+      "sha256": "7811bfc62e785ab182aa9815f949e4dd83165b640ef99af6cd9360ba2838922a",
+      "bytes": 23605
     },
     {
       "path": "renderer/app.js",
       "dest": "app.js",
-      "sha256": "a162e174aad9f550b8941a69efbcee8062394c488601c5d934edcd40eba5f2c5",
-      "bytes": 115090
+      "sha256": "9303c1a4681df00a6838110bce66b9b0e982375a2a11b36ba9996c401accbc65",
+      "bytes": 115679
     },
     {
       "path": "renderer/styles.css",
