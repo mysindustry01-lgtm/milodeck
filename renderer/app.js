@@ -1654,6 +1654,26 @@ document.getElementById('leaderTemplate').addEventListener('change', (e) => {
 document.getElementById('leaderCopyTemplate').addEventListener('click', () => {
   copyText(leaderTemplateText(state.leader.template || 'brief'), 'Template tersalin.');
 });
+document.getElementById('leaderCommandSend').addEventListener('click', async () => {
+  const cmd = document.getElementById('leaderCommand').value.trim();
+  const statusEl = document.getElementById('leaderCommandStatus');
+  if (!cmd) { toast('Tulis perintahnya dulu.'); return; }
+  ensureWebview(1);
+  let baseline = '';
+  try { baseline = packHash(extractBroadcastBlock(await pageText(1))); } catch { /* slot belum siap */ }
+  state.leader.cmdWait = { since: Date.now(), baseline };
+  saveLeader();
+  if (statusEl) statusEl.textContent = 'Mengirim perintah ke Milo Leader…';
+  const prompt = 'Muhammad memberi perintah lewat kotak Perintah MiloDeck: "' + cmd + '"\n\n'
+    + 'Sebagai Leader, ubah perintah itu menjadi SATU teks broadcast untuk TIM-IDE, TIM-CERITA, TIM-VISUAL, TIM-ANIMASI, dan TIM-CAPTION. '
+    + 'Broadcast harus memuat pembagian tugas tiap tim sesuai perannya, keputusan yang sudah dikunci, dan kewajiban laporan format [NAMA TIM] Status/Hasil/File-link/Kendala/Usulan langkah berikut. '
+    + 'Balas HANYA dengan format ini, tanpa teks lain di luarnya:\n[BROADCAST]\n(isi broadcast)\n[/BROADCAST]';
+  const res = await sendToSlot(1, prompt);
+  if (statusEl) statusEl.textContent = res.ok
+    ? 'Perintah terkirim ke Leader. Begitu broadcast-nya jadi, MiloDeck otomatis menyebarkannya ke 5 tim.'
+    : 'Gagal mengirim ke Leader: ' + (res.error || 'tidak diketahui') + '. Pastikan Slot 1 terbuka dan sudah login.';
+  if (res.ok) document.getElementById('leaderCommand').value = '';
+});
 document.getElementById('leaderToBroadcast').addEventListener('click', () => {
   document.getElementById('broadcastText').value = leaderTemplateText(state.leader.template || 'brief');
   document.querySelectorAll('input[name="broadcastSlot"]').forEach((box) => {
@@ -1874,6 +1894,30 @@ async function checkLeaderReply() {
     }
   } catch { /* halaman belum siap, coba lagi di putaran berikut */ }
 }
+function extractBroadcastBlock(text) {
+  const blocks = [...String(text || '').matchAll(/\[BROADCAST\]([\s\S]*?)\[\/BROADCAST\]/g)];
+  return blocks.length ? blocks[blocks.length - 1][1].trim() : '';
+}
+async function checkLeaderCommand() {
+  if (!state.leader.cmdWait) return;
+  const entry = webviews.get(1);
+  if (!entry || !entry.domReady) return;
+  try {
+    const block = extractBroadcastBlock(await pageText(1));
+    if (!block || packHash(block) === state.leader.cmdWait.baseline) return;
+    state.leader.cmdWait = null;
+    state.leader.waWait = { since: Date.now(), baseline: Object.fromEntries(
+      TEAM_SLOTS.map((slot) => [slot, packHash((state.leader.reports[slot] || '').replace(/\s+/g, ' '))])) };
+    state.leader.pendingWaQc = true;
+    saveLeader();
+    const statusEl = document.getElementById('leaderCommandStatus');
+    if (statusEl) statusEl.textContent = 'Broadcast dari Leader diterima, menyebarkan ke 5 tim…';
+    const results = await Promise.all(TEAM_SLOTS.map((slot) => sendToSlot(slot, block)));
+    const ok = results.filter((r) => r.ok).length;
+    if (statusEl) statusEl.textContent = `Broadcast terkirim ke ${ok}/5 tim. Menunggu kelima tim menjawab, hasil akhir masuk Papan Leader dan grup WA.`;
+    toast(`Broadcast Leader terkirim ke ${ok}/5 tim.`);
+  } catch { /* coba lagi putaran berikut */ }
+}
 async function collectReports(manual) {
   if (collectingReports) return;
   collectingReports = true;
@@ -1905,6 +1949,7 @@ async function collectReports(manual) {
     }
     if (state.leader.autoSend) await sendPackToLeader(false);
     await checkLeaderReply();
+    await checkLeaderCommand();
   } finally {
     collectingReports = false;
   }
