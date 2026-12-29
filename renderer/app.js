@@ -552,14 +552,25 @@ function buildSendScript(message) {
       'button[aria-label*="kirim" i]',
       'button[type="submit"]'
     ];
+    const composerEmpty = () => {
+      const v = (box.value !== undefined ? box.value : box.innerText || '').trim();
+      return v.length === 0;
+    };
     for (const sel of sendSelectors) {
       const btn = [...document.querySelectorAll(sel)].find((b) => visible(b) && !b.disabled);
-      if (btn) { btn.click(); return { ok: true, method: 'tombol kirim' }; }
+      if (btn) {
+        btn.click();
+        await sleep(700);
+        if (composerEmpty()) return { ok: true, method: 'tombol kirim' };
+        break;
+      }
     }
     for (const type of ['keydown', 'keypress', 'keyup']) {
       box.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
     }
-    return { ok: true, method: 'Enter' };
+    await sleep(700);
+    if (composerEmpty()) return { ok: true, method: 'Enter' };
+    return { ok: false, error: 'Pesan belum terkirim (kotak pesan masih berisi). Coba buka slotnya lalu kirim manual.' };
   })()`;
 }
 
@@ -569,7 +580,10 @@ async function sendToSlot(slot, message) {
   // Beri halaman waktu menyelesaikan render composer setelah dom-ready.
   await new Promise((r) => setTimeout(r, 800));
   try {
-    const result = await entry.el.executeJavaScript(buildSendScript(message), true);
+    const result = await Promise.race([
+      entry.el.executeJavaScript(buildSendScript(message), true),
+      new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'Timeout 45 detik menunggu slot' }), 45000))
+    ]);
     return result && typeof result === 'object' ? result : { ok: false, error: 'Respons script kosong' };
   } catch (err) {
     return { ok: false, error: String(err && err.message ? err.message : err) };
@@ -1758,13 +1772,13 @@ function extractReport(text, slot) {
     if (!m) return '';
     idx = m.index;
   }
-  let slice = raw.slice(idx, idx + 8000);
+  let slice = raw.slice(idx, idx + 20000);
   if (!/Status:/.test(slice.slice(0, 200)) || !/Hasil:/.test(slice)) return '';
   const lines = slice.split('\n');
   const usulanIdx = lines.findIndex((l) => /^Usulan langkah berikut:/i.test(l.trim()));
   if (usulanIdx >= 0) {
     let end = usulanIdx + 1;
-    while (end < lines.length && end <= usulanIdx + 6 && lines[end].trim()) end += 1;
+    while (end < lines.length && end <= usulanIdx + 12 && lines[end].trim() && !/^(Kirim pesan|Message Muse|Tanya Muse|Ask Muse)\b/.test(lines[end].trim())) end += 1;
     slice = lines.slice(0, end).join('\n');
   }
   return slice.trim();
@@ -1779,7 +1793,7 @@ async function sendPackToLeader(force) {
   if (!got) { toast('Belum ada laporan tim yang terkumpul.'); return false; }
   if (got < TEAM_SLOTS.length && !force) return false;
   const pack = leaderPackText();
-  const hash = packHash(pack.replace(/\s+/g, ' '));
+  const hash = packHash(pack.replace(/^Dikumpulkan:.*$/m, '').replace(/\s+/g, ' '));
   if (!force && hash === state.leader.sentHash) return false;
   // Anti-spam: kirim otomatis maksimal sekali per 10 menit, walau teks
   // laporan terbaca sedikit berubah tiap putaran pantau.
@@ -1817,11 +1831,21 @@ async function checkLeaderReply() {
   if (!entry || !entry.domReady || !state.leader.sentHash) return;
   try {
     const text = await pageText(1);
-    const idx = text.lastIndexOf('LAPORAN LEADER');
-    if (idx < 0) return;
-    let slice = text.slice(idx, idx + 5000);
-    // Buang ekor antarmuka yang ikut terbaca setelah isi laporan.
-    slice = slice.split(/\n(?:Kirim pesan|Message Muse|Tanya Muse|Ask Muse)\b/)[0].trim();
+    // Ambil blok LAPORAN LEADER terakhir yang berisi Ringkasan asli,
+    // bukan template format di pesan paket yang kita kirim.
+    const blocks = [...text.matchAll(/LAPORAN LEADER/g)].map((m) => m.index)
+      .filter((i) => /Ringkasan:/.test(text.slice(i, i + 300)) && !/Ringkasan:\s*\.\.\./.test(text.slice(i, i + 300)));
+    if (!blocks.length) return;
+    const idx = blocks[blocks.length - 1];
+    let slice = text.slice(idx, idx + 6000);
+    slice = slice.split(/\n(?:Kirim pesan|Message Muse|Tanya Muse|Ask Muse)\b/)[0];
+    slice = slice.split('# Paket Laporan Tim')[0].trim();
+    // Rapikan label yang menempel tanpa baris baru dari halaman.
+    slice = slice
+      .replace(/LAPORAN LEADERRingkasan:/g, 'LAPORAN LEADER\nRingkasan:')
+      .replace(/([^\n])(TIM-(?:IDE|CERITA|VISUAL|ANIMASI|CAPTION):)/g, '$1\n$2')
+      .replace(/([^\n])(Langkah berikut untuk Muhammad:)/g, '$1\n$2')
+      .trim();
     if (slice.length > 80 && slice !== state.leader.leaderQc) {
       state.leader.leaderQc = slice;
       saveLeader();
@@ -2019,7 +2043,13 @@ function buildWaSendScript(title, message) {
     return { ok: true, method: 'Enter' };
   })()`;
 }
-async function sendWa(text) {
+let waSendQueue = Promise.resolve();
+function sendWa(text) {
+  const run = () => sendWaNow(text);
+  waSendQueue = waSendQueue.then(run, run);
+  return waSendQueue;
+}
+async function sendWaNow(text) {
   const title = (state.wa.chatTitle || '').trim();
   if (!title) { toast('Isi dulu nama grup/chat WA tujuan di halaman Bot WA.'); return false; }
   const entry = ensureWaWebview();
@@ -2146,19 +2176,24 @@ async function pollWaCommands() {
       return [...new Set(out)].slice(-30);
     })()`, true);
     if (!Array.isArray(texts)) return;
+    const counts = {};
+    const keyed = texts.map((t) => {
+      const h = packHash(t);
+      counts[h] = (counts[h] || 0) + 1;
+      return { text: t, key: h + '#' + counts[h] };
+    });
     if (!waSeeded) {
       // Putaran pertama: tandai pesan lama sebagai sudah dibaca,
       // supaya perintah lama tidak jalan lagi.
-      state.wa.seen = texts.map((t) => packHash(t)).slice(-60);
+      state.wa.seen = keyed.map((k) => k.key).slice(-80);
       saveWa();
       waSeeded = true;
       return;
     }
-    for (const text of texts) {
-      const hash = packHash(text);
-      if (state.wa.seen.includes(hash)) continue;
-      state.wa.seen.push(hash);
-      state.wa.seen = state.wa.seen.slice(-60);
+    for (const { text, key } of keyed) {
+      if (state.wa.seen.includes(key)) continue;
+      state.wa.seen.push(key);
+      state.wa.seen = state.wa.seen.slice(-80);
       saveWa();
       if (/^!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b/i.test(text)) await handleWaCommand(text);
     }
