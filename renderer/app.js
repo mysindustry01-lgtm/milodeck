@@ -2165,18 +2165,27 @@ async function pollWaCommands() {
   if (!entry || !entry.domReady) return;
   waBusy = true;
   try {
-    const texts = await entry.el.executeJavaScript(`(() => {
-      const clean = (t) => (t || '').replace(/\s+\d{1,2}[.:]\d{2}\s*$/, '').trim();
-      let nodes = [...document.querySelectorAll(
-        'div.message-out span.selectable-text, div.message-out div.copyable-text span, ' +
-        'div.message-out [data-testid="msg-text"], div.message-out span[dir="ltr"], div.message-out span[dir="auto"]'
-      )];
-      let out = nodes.map((e) => clean(e.innerText)).filter(Boolean);
-      if (!out.length) {
-        out = [...document.querySelectorAll('div.message-out, [data-testid="msg-container"].message-out')]
-          .map((e) => clean(e.innerText)).filter(Boolean);
+    const title = (state.wa.chatTitle || '').trim();
+    const texts = await entry.el.executeJavaScript(`(async () => {
+      const title = ${JSON.stringify(title)};
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      // Pastikan percakapan tujuan terbuka; kalau belum, klik di daftar chat.
+      const headerTitles = [...document.querySelectorAll('header span[title], header div[title]')]
+        .map((e) => e.getAttribute('title'));
+      if (title && !headerTitles.includes(title)) {
+        const target = [...document.querySelectorAll('span[title]')]
+          .find((e) => e.getAttribute('title') === title);
+        if (target) {
+          const row = target.closest('[data-testid="cell-frame-container"]')
+            || target.closest('[role="row"]') || target.closest('[role="listitem"]') || target;
+          row.click(); target.click();
+          await sleep(1500);
+        }
       }
-      return [...new Set(out)].slice(-30);
+      // Baca perintah dari teks halaman langsung: tahan perubahan class DOM WA.
+      const lines = (document.body ? document.body.innerText : '').split('\n')
+        .map((l) => l.trim()).filter(Boolean);
+      return lines.filter((l) => /^!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b/i.test(l)).slice(-30);
     })()`, true);
     if (!Array.isArray(texts)) return;
     const counts = {};
