@@ -359,7 +359,7 @@ function ensureWebview(slot) {
     el.addEventListener('dom-ready', done, { once: true });
     setTimeout(done, 20000); // jangan menggantung selamanya
   });
-  el.addEventListener('did-start-loading', () => { entry.loading = true; renderAccounts(); updateSlotToolbar(); });
+  el.addEventListener('did-start-loading', () => { entry.loading = true; entry.loadingSince = Date.now(); renderAccounts(); updateSlotToolbar(); });
   el.addEventListener('did-stop-loading', () => { entry.loading = false; renderAccounts(); updateSlotToolbar(); });
   el.addEventListener('did-fail-load', (e) => {
     entry.loading = false;
@@ -862,7 +862,7 @@ async function pageText(slot) {
   const entry = ensureWebview(slot);
   await entry.ready;
   try {
-    return await entry.el.executeJavaScript('document.body ? document.body.innerText : ""', true);
+    return await entry.el.executeJavaScript('document.body ? (document.body.innerText || document.body.textContent || "") : ""', true);
   } catch { return ''; }
 }
 async function captureReply(slot, beforeText, sentMessage) {
@@ -2183,9 +2183,9 @@ async function pollWaCommands() {
         }
       }
       // Baca perintah dari teks halaman langsung: tahan perubahan class DOM WA.
-      const lines = (document.body ? document.body.innerText : '').split('\n')
-        .map((l) => l.trim()).filter(Boolean);
-      return lines.filter((l) => /^!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b/i.test(l)).slice(-30);
+      const raw = document.body ? (document.body.innerText || document.body.textContent || '') : '';
+      const found = raw.match(/!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b[^\n]{0,300}/gi) || [];
+      return found.map((l) => l.trim()).slice(-30);
     })()`, true);
     if (!Array.isArray(texts)) return;
     const counts = {};
@@ -2265,8 +2265,19 @@ setInterval(() => {
     const entry = webviews.get(slot);
     if (!entry) { ensureWebview(slot); continue; }
     if (!entry.domReady) continue;
-    entry.el.executeJavaScript('window.__milodeckPing = Date.now(); document.visibilityState')
-      .catch(() => { try { entry.el.reload(); } catch { /* abaikan */ } });
+    if (entry.loading && entry.loadingSince && Date.now() - entry.loadingSince > 90000) {
+      entry.loadingSince = Date.now();
+      try { entry.el.reload(); } catch { /* abaikan */ }
+      continue;
+    }
+    entry.el.executeJavaScript(`(() => {
+      window.__milodeckPing = Date.now();
+      const x = 200 + Math.floor(Math.random() * 300);
+      const y = 200 + Math.floor(Math.random() * 300);
+      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
+      window.dispatchEvent(new Event('focus'));
+      return document.visibilityState;
+    })()`).catch(() => { try { entry.el.reload(); } catch { /* abaikan */ } });
   }
 }, 60000);
 
