@@ -182,6 +182,7 @@ function showPage(page) {
   }
   renderAccounts(); renderSessions(); renderMonitor(); updateWarmSummary();
   if (page === 'leader') renderLeader();
+  if (page === 'kantor') renderOffice();
 }
 document.querySelectorAll('.nav-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -2370,6 +2371,50 @@ setTimeout(() => { if ((state.wa.chatTitle || '').trim()) ensureWaWebview(); }, 
 
 
 
+
+// ---------- Kantor visual ----------
+const OFFICE_ROLES = { 1: 'Leader · QC & keputusan', 2: 'Ide, hook & judul', 3: 'Cerita & naskah', 4: 'Visual & keyframe', 5: 'Animasi & video', 6: 'Caption & hashtag' };
+function officeStatus(slot) {
+  if (slot === 1) {
+    if (state.leader.cmdWait) return ['yellow', 'Menyusun broadcast dari perintahmu…'];
+    if (state.leader.waWait) return ['yellow', 'Menunggu kelima tim menjawab…'];
+    if (state.leader.leaderQc) return ['green', 'Laporan Leader siap dibaca'];
+    return ['grey', 'Standby menunggu perintah'];
+  }
+  const report = (state.leader.reports[slot] || '').trim();
+  if (state.leader.waWait) {
+    const base = (state.leader.waWait.baseline || {})[slot];
+    const answered = packHash(report.replace(/\s+/g, ' ')) !== base;
+    return answered ? ['green', 'Sudah menjawab, laporan terkumpul'] : ['yellow', 'Sedang bekerja, menunggu jawaban…'];
+  }
+  return report ? ['green', 'Laporan terkumpul'] : ['grey', 'Standby'];
+}
+function deskHtml(slot, leader) {
+  const [lamp, status] = officeStatus(slot);
+  const initial = slotName(slot).replace('TIM-', '').slice(0, 1);
+  return `<div class="desk${leader ? ' leader' : ''}" data-desk="${slot}" title="Klik untuk membuka ${esc(slotName(slot))}">
+    <div class="avatar">${esc(initial)}</div>
+    <div class="monitor">${esc(state.leader.episode || 'Arena of Gods')}</div>
+    <div class="table"></div>
+    <h3>${esc(slotName(slot))}</h3>
+    <div class="role">Akun ${slot} · ${OFFICE_ROLES[slot]}</div>
+    <div class="status"><span class="lamp ${lamp}"></span>${esc(status)}</div>
+  </div>`;
+}
+function renderOffice() {
+  const leaderEl = document.getElementById('officeLeader');
+  const desksEl = document.getElementById('officeDesks');
+  if (!leaderEl || !desksEl) return;
+  document.getElementById('officeEpisode').textContent = state.leader.episode || 'EP001 Zeus vs Poseidon';
+  leaderEl.innerHTML = deskHtml(1, true);
+  desksEl.innerHTML = TEAM_SLOTS.map((slot) => deskHtml(slot, false)).join('');
+  document.querySelectorAll('[data-desk]').forEach((el) => {
+    el.addEventListener('click', () => openSlot(Number(el.dataset.desk)));
+  });
+}
+setInterval(() => {
+  if (document.getElementById('page-kantor')?.classList.contains('active')) renderOffice();
+}, 10000);
 
 // ---------- Anti-idle Ruang Satu ----------
 // Slot 1-6 dipanaskan otomatis saat aplikasi dibuka (bergiliran supaya

@@ -128,3 +128,23 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
 .wa-card { padding: 0; overflow: hidden; }
 #waHost { height: 560px; background: #fff; }
 #waHost webview { display: flex; width: 100%; height: 100%; border: 0; }
+
+/* Kantor visual */
+.office{background:linear-gradient(180deg,#141b3d 0%,#0b1026 70%);border:1px solid #26306b;border-radius:18px;padding:22px}
+.office-poster{text-align:center;font-weight:800;letter-spacing:3px;color:#f5b921;font-size:26px;padding:18px;border:2px solid #f5b92155;border-radius:14px;background:#0b1026aa}
+.office-poster span{display:block;letter-spacing:0;font-size:14px;color:#c9d2f2;margin-top:6px;font-weight:600}
+.office-desks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-top:16px}
+.desk{background:linear-gradient(180deg,#1b2450,#121938);border:1px solid #2c387a;border-radius:16px;padding:16px;cursor:pointer;text-align:center;transition:transform .15s,border-color .15s}
+.desk:hover{transform:translateY(-3px);border-color:#f5b921}
+.desk.leader{max-width:460px;margin:18px auto 0;border-color:#f5b92188}
+.desk .avatar{width:64px;height:64px;margin:0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#0b1026;background:radial-gradient(circle at 35% 30%,#ffe08a,#f5b921)}
+.desk .monitor{margin:12px auto 0;width:110px;height:64px;border:3px solid #39468f;border-radius:8px;background:linear-gradient(180deg,#0e2a3d,#0b1026);color:#7df9ff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:6px}
+.desk .table{height:12px;border-radius:6px;background:linear-gradient(90deg,#8a5a2b,#c98a45,#8a5a2b);margin-top:8px}
+.desk h3{margin:12px 0 2px;color:#fff}
+.desk .role{color:#8a94bc;font-size:12px}
+.desk .status{margin-top:10px;font-size:13px;color:#e6ebff}
+.lamp{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.lamp.green{background:#35d07f;box-shadow:0 0 10px #35d07f}
+.lamp.yellow{background:#f5b921;box-shadow:0 0 10px #f5b921}
+.lamp.grey{background:#69739c}
+.office-note{text-align:center;margin-top:18px}

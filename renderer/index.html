@@ -20,6 +20,7 @@
       <nav id="mainNav">
         <button data-page="accounts" class="nav-btn active" data-i18n="navAccounts">Akun</button>
         <button data-page="leader" class="nav-btn">Papan Leader</button>
+        <button data-page="kantor" class="nav-btn">Kantor</button>
         <button data-page="room" class="nav-btn">Ruang Satu</button>
         <button data-page="wa" class="nav-btn">Bot WA</button>
         <button data-page="broadcast" class="nav-btn" data-i18n="navBroadcast">Broadcast</button>
@@ -166,7 +167,21 @@
       </section>
 
 
-      <!-- Bot WA -->
+            <!-- Kantor visual tim -->
+      <section id="page-kantor" class="page">
+        <header class="page-head"><div>
+          <h1>Kantor Tim</h1>
+          <p class="muted">Meja kerja Milo Leader dan kelima tim. Klik meja untuk membuka akunnya. Lampu hijau: laporan terkumpul · kuning: menunggu jawaban · abu: standby.</p>
+        </div></header>
+        <div class="office">
+          <div class="office-poster">ARENA OF GODS<span id="officeEpisode">EP001 Zeus vs Poseidon</span></div>
+          <div id="officeLeader"></div>
+          <div id="officeDesks" class="office-desks"></div>
+          <div class="office-note muted small">Perintah cukup ketik biasa di grup WA Tim Arena Of Gods, atau lewat kotak Perintah ke Leader di Papan Leader.</div>
+        </div>
+      </section>
+
+<!-- Bot WA -->
       <section id="page-wa" class="page">
         <header class="page-head"><div>
           <h1>Bot WA</h1>
