@@ -2093,6 +2093,15 @@ async function sendWaNow(text) {
     return false;
   }
 }
+function formatForWa(text) {
+  return String(text || '')
+    .replace(/\r/g, '')
+    .replace(/([^\n])(TIM-(?:IDE|CERITA|VISUAL|ANIMASI|CAPTION):)/g, '$1\n$2')
+    .replace(/([^\n])(Ringkasan:|Langkah berikut[^:\n]*:|Hasil:|Kendala:|Usulan langkah berikut:|File\/link:)/g, '$1\n$2')
+    .replace(/\n(TIM-(?:IDE|CERITA|VISUAL|ANIMASI|CAPTION):|Ringkasan:|Langkah berikut[^:\n]*:)/g, '\n\n$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 async function sendLeaderQcToWa(fromCommand) {
   if (!state.wa.autoQc || !state.leader.leaderQc) return;
   const hash = packHash(state.leader.leaderQc.replace(/\s+/g, ' '));
@@ -2102,7 +2111,7 @@ async function sendLeaderQcToWa(fromCommand) {
     if (fromCommand) await sendWa('[MiloDeck] QC Leader sama seperti sebelumnya, belum ada perubahan hasil tim. Ketik !laporan bila ingin dikirim ulang penuh.');
     return;
   }
-  if (await sendWa('[Milo Leader]\n' + state.leader.leaderQc)) {
+  if (await sendWa('[Milo Leader]\n\n' + formatForWa(state.leader.leaderQc))) {
     state.wa.lastQcHash = hash;
     saveWa();
   }
@@ -2126,7 +2135,7 @@ async function relaySlotReplyToWa(slot, beforeText) {
         let tail = text.slice(beforeText.length).trim();
         tail = tail.split(/\n(?:Kirim pesan|Message Muse|Tanya Muse|Ask Muse)\b/)[0].trim();
         if (tail.length > 1800) tail = tail.slice(-1800);
-        if (tail) await sendWa(`[${name}]\n${tail}`);
+        if (tail) await sendWa(`[${name}]\n\n${formatForWa(tail)}`);
         return;
       }
     }
