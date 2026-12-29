@@ -1795,6 +1795,18 @@ async function sendPackToLeader(force) {
   const got = TEAM_SLOTS.filter((s) => (state.leader.reports[s] || '').trim()).length;
   if (!got) { toast('Belum ada laporan tim yang terkumpul.'); return false; }
   if (got < TEAM_SLOTS.length && !force) return false;
+  if (!force && state.leader.waWait) {
+    const base = state.leader.waWait.baseline || {};
+    const answered = TEAM_SLOTS.filter((slot) =>
+      packHash((state.leader.reports[slot] || '').replace(/\s+/g, ' ')) !== base[slot]).length;
+    if (answered < TEAM_SLOTS.length) {
+      renderRoomStatus(`Menunggu jawaban tim untuk pesan WA: ${answered}/5 terkumpul. Hasil dikirim sekali setelah semua menjawab.`);
+      return false;
+    }
+    state.leader.waWait = null;
+    state.leader.sentAt = 0; // lewati jeda anti-spam: ini hasil yang ditunggu
+    saveLeader();
+  }
   const pack = leaderPackText();
   const hash = packHash(pack.replace(/^Dikumpulkan:.*$/m, '').replace(/\s+/g, ' '));
   if (!force && hash === state.leader.sentHash) return false;
@@ -2140,13 +2152,15 @@ async function handleWaCommand(text) {
   }
   if (!arg) { await sendWa(`[MiloDeck] Perintah !${cmd} perlu isi pesan. Contoh: !${cmd} revisi caption lebih lucu`); return; }
   if (cmd === 'tim') {
-    await sendWa('[MiloDeck] Perintah diterima, meneruskan ke semua tim…');
+    state.leader.waWait = { since: Date.now(), baseline: Object.fromEntries(
+      TEAM_SLOTS.map((slot) => [slot, packHash((state.leader.reports[slot] || '').replace(/\s+/g, ' '))])) };
+    saveLeader();
     const results = await runBroadcast(TEAM_SLOTS,
       `Pesan Muhammad lewat WhatsApp untuk semua tim:\n${arg}\n\nKerjakan sesuai peran timmu. Laporkan dengan format baku [NAMA TIM] Status: / Hasil: / File/link: / Kendala: / Usulan langkah berikut:`,
       'broadcast');
     const ok = results.filter((r) => r.ok).length;
     state.leader.pendingWaQc = true; saveLeader();
-    await sendWa(`[MiloDeck] Terkirim ke ${ok}/${TEAM_SLOTS.length} tim. Laporan mereka akan kukumpulkan dan Leader yang membalas di sini.`);
+    await sendWa(`[MiloDeck] Perintah diterima dan terkirim ke ${ok}/${TEAM_SLOTS.length} tim. Aku diam dulu sampai kelima tim menjawab, lalu hasil + QC Leader kukirim sekali di sini.`);
     return;
   }
   if (WA_TEAM_COMMANDS[cmd]) {
@@ -2162,13 +2176,15 @@ async function handleWaCommand(text) {
     return;
   }
   if (cmd === 'semua') {
-    await sendWa('[MiloDeck] Meneruskan ke Milo Leader + semua tim…');
+    state.leader.waWait = { since: Date.now(), baseline: Object.fromEntries(
+      TEAM_SLOTS.map((slot) => [slot, packHash((state.leader.reports[slot] || '').replace(/\s+/g, ' '))])) };
+    saveLeader();
     const results = await runBroadcast([1, ...TEAM_SLOTS],
       `Pesan Muhammad lewat WhatsApp untuk Leader dan semua tim:\n${arg}\n\nTim: kerjakan sesuai peranmu dan laporkan format baku [NAMA TIM] Status: / Hasil: / File/link: / Kendala: / Usulan langkah berikut:. Leader: tunggu laporan tim, lalu beri QC format LAPORAN LEADER.`,
       'broadcast');
     const ok = results.filter((r) => r.ok).length;
     state.leader.pendingWaQc = true; saveLeader();
-    await sendWa(`[MiloDeck] Terkirim ke ${ok}/6 akun. Laporan tim kukumpulkan, QC Leader masuk ke sini.`);
+    await sendWa(`[MiloDeck] Perintah diterima dan terkirim ke ${ok}/6 akun. Aku diam dulu sampai kelima tim menjawab, lalu hasil + QC Leader kukirim sekali di sini.`);
     return;
   }
   if (cmd === 'milo') {
