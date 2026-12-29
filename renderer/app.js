@@ -1779,8 +1779,11 @@ async function sendPackToLeader(force) {
   if (!got) { toast('Belum ada laporan tim yang terkumpul.'); return false; }
   if (got < TEAM_SLOTS.length && !force) return false;
   const pack = leaderPackText();
-  const hash = packHash(pack);
+  const hash = packHash(pack.replace(/\s+/g, ' '));
   if (!force && hash === state.leader.sentHash) return false;
+  // Anti-spam: kirim otomatis maksimal sekali per 10 menit, walau teks
+  // laporan terbaca sedikit berubah tiap putaran pantau.
+  if (!force && state.leader.sentAt && Date.now() - state.leader.sentAt < 10 * 60 * 1000) return false;
   const message = [
     'Halo Milo, ini paket laporan tim yang dikumpulkan otomatis oleh MiloDeck. Kamu Leader-nya.',
     'Periksa tiap tim: lolos atau revisi, alasan singkat, dan langkah berikut yang konkret.',
@@ -1800,6 +1803,7 @@ async function sendPackToLeader(force) {
   const res = await sendToSlot(1, message);
   if (res.ok) {
     state.leader.sentHash = hash;
+    state.leader.sentAt = Date.now();
     saveLeader();
     toast('Paket laporan terkirim otomatis ke Milo Leader.');
     renderRoomStatus(`Paket ${got}/5 laporan terkirim ke Leader. Menunggu balasan QC…`);
@@ -1952,17 +1956,25 @@ function buildWaSendScript(title, message) {
     const headerTitles = [...document.querySelectorAll('header span[title], header div[title]')]
       .map((e) => e.getAttribute('title'));
     if (!headerTitles.includes(title)) {
-      const target = [...document.querySelectorAll('span[title]')]
-        .find((e) => e.getAttribute('title') === title && visible(e));
+      const titled = [...document.querySelectorAll('span[title]')]
+        .filter((e) => e.getAttribute('title') === title);
+      const target = titled.find(visible) || titled[0];
       if (!target) return { ok: false, error: 'Chat/grup "' + title + '" tidak ketemu di daftar WA. Pastikan namanya persis dan chatnya ada di daftar.' };
       (target.closest('[role="row"]') || target.closest('[role="listitem"]') || target).click();
       await sleep(1500);
     }
-    const box = [...document.querySelectorAll(
-      'footer div[contenteditable="true"], div[contenteditable="true"][data-tab="10"], ' +
-      'div[contenteditable="true"][aria-label*="message" i], div[contenteditable="true"][aria-label*="pesan" i]'
-    )].find(visible);
-    if (!box) return { ok: false, error: 'Kotak pesan WA tidak ketemu. Sudah scan QR dan chat tujuan terbuka?' };
+    let box = null;
+    for (let i = 0; i < 16 && !box; i += 1) {
+      const candidates = [...document.querySelectorAll(
+        'footer div[contenteditable="true"], footer [contenteditable], ' +
+        'div[contenteditable="true"][data-tab="10"], div[contenteditable="true"][role="textbox"], ' +
+        'div[contenteditable="true"][aria-label*="message" i], div[contenteditable="true"][aria-label*="pesan" i], ' +
+        'div[contenteditable="true"][aria-placeholder*="message" i], div[contenteditable="true"][aria-placeholder*="pesan" i]'
+      )];
+      box = candidates.find(visible) || candidates[candidates.length - 1] || null;
+      if (!box) await sleep(500);
+    }
+    if (!box) return { ok: false, error: 'Kotak pesan WA tidak ketemu. Buka halaman Bot WA, pastikan QR sudah discan dan chat tujuan terbuka, lalu coba lagi.' };
     box.focus();
     document.execCommand('selectAll', false, null);
     if (!document.execCommand('insertText', false, msg)) {
