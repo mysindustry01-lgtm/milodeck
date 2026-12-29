@@ -2161,8 +2161,8 @@ async function handleWaCommand(text) {
 }
 async function pollWaCommands() {
   if (waBusy || !state.wa.readCmd || !(state.wa.chatTitle || '').trim()) return;
-  const entry = waEntry;
-  if (!entry || !entry.domReady) return;
+  const entry = ensureWaWebview();
+  if (!entry.domReady) { waStatus('Bot WA: menunggu WA Web siap…'); return; }
   waBusy = true;
   try {
     const title = (state.wa.chatTitle || '').trim();
@@ -2187,7 +2187,8 @@ async function pollWaCommands() {
       const found = raw.match(/!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b[^\n]{0,300}/gi) || [];
       return found.map((l) => l.trim()).slice(-30);
     })()`, true);
-    if (!Array.isArray(texts)) return;
+    if (!Array.isArray(texts)) { waStatus('Bot WA: pembacaan perintah tidak menghasilkan data.'); return; }
+    waStatus(`Bot WA aktif · perintah terbaca di grup: ${texts.length} · cek terakhir ${new Date().toLocaleTimeString('id-ID')}`);
     const counts = {};
     const keyed = texts.map((t) => {
       const h = packHash(t);
@@ -2209,7 +2210,7 @@ async function pollWaCommands() {
       saveWa();
       if (/^!(tim|milo|status|laporan|semua|ide|cerita|visual|animasi|caption)\b/i.test(text)) await handleWaCommand(text);
     }
-  } catch { /* WA Web belum siap */ } finally {
+  } catch (err) { waStatus('Bot WA error baca perintah: ' + (err.message || err)); } finally {
     waBusy = false;
   }
 }
@@ -2270,14 +2271,15 @@ setInterval(() => {
       try { entry.el.reload(); } catch { /* abaikan */ }
       continue;
     }
-    entry.el.executeJavaScript(`(() => {
-      window.__milodeckPing = Date.now();
+    try {
       const x = 200 + Math.floor(Math.random() * 300);
       const y = 200 + Math.floor(Math.random() * 300);
-      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
-      window.dispatchEvent(new Event('focus'));
-      return document.visibilityState;
-    })()`).catch(() => { try { entry.el.reload(); } catch { /* abaikan */ } });
+      entry.el.sendInputEvent({ type: 'mouseMove', x, y });
+      entry.el.sendInputEvent({ type: 'mouseWheel', x, y, deltaY: 1, canScroll: true });
+      entry.el.sendInputEvent({ type: 'mouseWheel', x, y, deltaY: -1, canScroll: true });
+    } catch { /* abaikan */ }
+    entry.el.executeJavaScript('window.__milodeckPing = Date.now(); document.visibilityState')
+      .catch(() => { try { entry.el.reload(); } catch { /* abaikan */ } });
   }
 }, 60000);
 
